@@ -1,0 +1,10 @@
+build/
+out/
+*.o
+*.a
+*.exe
+*.bin
+*.elf
+*.fwsc
+*.sha256
+.DS_Store

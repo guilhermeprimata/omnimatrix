@@ -166,17 +166,29 @@ void omx_gen_song_full(omx_track_t *s, bool rand_engines, uint32_t *rng)
     static const uint8_t k_roots[6] = { 33u, 36u, 38u, 40u, 41u, 43u };
     s->root  = k_roots[omx_rng_range(rng, 6u)];
     s->scale = (uint8_t)omx_rng_range(rng, OMX_SC_COUNT);
-    s->p[AP_COMPLEXITY] = (int16_t)omx_rng_range(rng, OMX_STYLE_COUNT);
+    uint8_t sty = (uint8_t)omx_rng_range(rng, OMX_STYLE_COUNT);
+    s->p[AP_COMPLEXITY] = (int16_t)sty;
+    /* Match Analog Glue Texture & Stab Bank naturally to Groovebox Style! */
+    static const uint8_t k_sty_tex[OMX_STYLE_COUNT]  = { 0u, 2u, 1u, 2u, 2u, 1u, 1u, 2u, 0u, 3u, 0u, 0u };
+    static const uint8_t k_sty_tlvl[OMX_STYLE_COUNT] = { 0u, 16u, 18u, 16u, 24u, 18u, 24u, 18u, 0u, 22u, 0u, 0u };
+    static const uint8_t k_sty_wt[OMX_ENG_COUNT]     = { 0u, 1u, 5u, 2u, 0u, 0u }; /* PPG, Fairlight, Sync, DX7 Bell */
+    s->tex_mode  = k_sty_tex[sty];
+    s->tex_lvl   = k_sty_tlvl[sty];
+    s->stab_bank = 0u; /* AUTO style-matched vocal chops & rave/dub stabs */
     if (rand_engines) {
         static const uint8_t k_bpm_tbl[4] = { 96u, 118u, 126u, 134u };
         s->p[AP_BPM] = (int16_t)k_bpm_tbl[omx_rng_range(rng, 4u)];
-        /* Keep groove anchored with Beat or Wood on T1, Bass on T2, free open layers on T3..T4! */
         s->trk[0].engine = (omx_rng_range(rng, 100u) < 70u) ? OMX_ENG_BEAT : OMX_ENG_WOOD;
         s->trk[1].engine = OMX_ENG_SUB;
         s->trk[2].engine = (uint8_t)omx_rng_range(rng, OMX_ENG_COUNT);
         s->trk[3].engine = (uint8_t)omx_rng_range(rng, OMX_ENG_COUNT);
     }
     for (uint8_t k = 0u; k < OMX_TRACKS; ++k) {
+        uint8_t eng = s->trk[k].engine % OMX_ENG_COUNT;
+        uint8_t rm = (sty == 6u || sty == 4u || (rand_engines && omx_rng_range(rng, 100u) < 35u))
+                     ? OMX_ROM_VINTAGE : OMX_ROM_HYBRID;
+        uint8_t wb = (uint8_t)((k_sty_wt[eng] + (rand_engines ? omx_rng_range(rng, 3u) : 0u)) & 7u);
+        s->trk[k].rom_cfg = OMX_ROM_CFG_PACK(rm, wb);
         omx_gen_track(s, k, rng);
     }
     s->used = 1u;
@@ -295,6 +307,8 @@ void omx_song_init_default(omx_track_t *s, uint32_t *rng)
         t->decay    = def_dec[k];
         t->density  = 66u;
         t->chaos    = 32u;
+        t->rom_cfg  = OMX_ROM_CFG_PACK(OMX_ROM_HYBRID, (k == 2u) ? 2u : ((k == 3u) ? 5u : 0u));
     }
+    s->vis_mode = 0u; /* AUTO-SCENE by default! */
     omx_gen_song_full(s, false, rng);
 }

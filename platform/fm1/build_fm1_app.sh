@@ -27,7 +27,7 @@ for src in $(find "$ROOT/core" -name '*.c' | sort); do
     base="$(basename "$src" .c)"
     obj="$OUT/$base.o"
     case "$base" in
-        omx_voice|omx_gen|omx_chop|omx_fx|omx_engine)
+        omx_voice|omx_gen|omx_chop|omx_fx|omx_engine|omx_vis|omx_rom_data)
             $CC $CFLAGS_DSP $INC -c "$src" -o "$obj"
             ;;
         *)
@@ -75,8 +75,8 @@ open(dest, "wb").write(img)
 ram_used = (data_end - data_start) + (bss_end - bss_start)
 print(f"omnimatrix.bin (XIP Flash): {len(img)} bytes / 581564 max ({len(img)*100.0/581564.0:.1f}%)")
 print(f"omnimatrix.elf (Static SRAM): {ram_used} bytes / 442368 max ({ram_used*100.0/442368.0:.1f}%)")
-assert len(img) <= 560000, f"Flash image too large: {len(img)}"
-assert ram_used <= 420000, f"SRAM usage too high: {ram_used}"
+assert len(img) <= 540000, f"Flash image exceeds 540 KB budget: {len(img)}"
+assert ram_used <= 410000, f"SRAM usage exceeds 410 KB budget: {ram_used}"
 PY
 
 echo "[4/5] Building felucca-bsp update loader (loader.bin -> LZ4 ota.bin)..."

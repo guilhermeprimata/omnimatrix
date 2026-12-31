@@ -6,7 +6,7 @@
 
 static omx_engine_t g_eng;
 static omx_ui_t     g_ui;
-static uint16_t     g_fb565[OMX_UI_W * OMX_UI_H];
+static uint16_t     g_fb565[OMX_UI_W * OMX_UI_H] __attribute__((aligned(4)));
 static uint8_t      g_fb_rgba[OMX_UI_W * OMX_UI_H * 4u];
 
 static void convert_fb565_to_rgba(void)

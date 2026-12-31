@@ -1,4 +1,5 @@
-/* OMNIMATRIX v1.0.0 - 4-Track Open-Engine Groovebox UI (Mixer + Track Zoom + Keyb/Rec + Global FX + Slots) */
+/* OMNIMATRIX v2.0.0 - 4-Track Open-Engine Hybrid ROM + 5-Theme Demoscene Groovebox UI
+ * 100% English HUD, always-legible track status & explicit Auto-Mix exit banner! */
 #include "omx/ui.h"
 #include <stdio.h>
 #include <string.h>
@@ -34,7 +35,7 @@ void omx_ui_init(omx_ui_t *ui, uint16_t *fb)
     memset(ui, 0, sizeof(*ui));
     omx_gfx_init(&ui->gfx, fb);
     ui->screen = OMX_SCR_SPLASH;
-    ui->return_screen = OMX_SCR_MIXER;
+    ui->return_screen = OMX_SCR_VISUAL;
     ui->needs_redraw = true;
 }
 
@@ -67,11 +68,12 @@ void omx_ui_service(omx_ui_t *ui, omx_engine_t *eng, uint32_t dt_ms)
 {
     if (!ui || !eng) return;
     ui->anim_ms += dt_ms;
+    omx_vis_tick(&ui->vis, eng);
 
     if (ui->screen == OMX_SCR_SPLASH) {
         ui->splash_ms += dt_ms;
         ui->needs_redraw = true;
-        if (ui->splash_ms >= 1200u) { ui->screen = OMX_SCR_MIXER; ui->needs_redraw = true; }
+        if (ui->splash_ms >= 1200u) { ui->screen = OMX_SCR_VISUAL; ui->needs_redraw = true; }
     }
     if (ui->toast_ms > 0u) {
         ui->toast_ms = (dt_ms >= ui->toast_ms) ? 0u : (uint16_t)(ui->toast_ms - dt_ms);
@@ -98,12 +100,12 @@ void omx_ui_service(omx_ui_t *ui, omx_engine_t *eng, uint32_t dt_ms)
             (void)omx_engine_post_chop_keys(eng, 0u, 255u, 255u);
             if (eng->kbd_mode == OMX_KBD_PLAY) {
                 open_screen(ui, OMX_SCR_KEYB);
-                char m[28]; snprintf(m, sizeof(m), "KEYB REC -> T%u %s", (unsigned)(eng->active_trk + 1u), omx_engine_name(eng->live.trk[eng->active_trk].engine));
+                char m[30]; snprintf(m, sizeof(m), "KEYB REC -> T%u %s", (unsigned)(eng->active_trk + 1u), omx_engine_name(eng->live.trk[eng->active_trk].engine));
                 omx_ui_toast(ui, m);
             } else {
                 eng->rec_arm = false;
-                ui->screen = OMX_SCR_MIXER;
-                omx_ui_toast(ui, "KEYS: MASTER CHOP FX");
+                ui->screen = OMX_SCR_VISUAL;
+                omx_ui_toast(ui, "KEYS: CHOP + TOP4 STABS");
             }
         } else if (b == OMX_BTN_REC && ui->btn_hold_ms[b] >= 700u) {
             ui->btn_hold_fired[b] = true;
@@ -116,7 +118,7 @@ void omx_ui_service(omx_ui_t *ui, omx_engine_t *eng, uint32_t dt_ms)
             } else {
                 ui->user_overwrite_ms = 0u;
                 (void)omx_engine_post_cmd(eng, OMX_CMD_GEN_SONG, 1u, 0u, next_seed(ui, eng));
-                omx_ui_toast(ui, "NEW 4-TRACK BAND SONG!");
+                omx_ui_toast(ui, "NEW 4-TRACK HYBRID SONG!");
             }
         } else if (b == OMX_BTN_GLO && ui->btn_hold_ms[b] >= 700u) {
             ui->btn_hold_fired[b] = true;
@@ -145,7 +147,8 @@ void omx_ui_service(omx_ui_t *ui, omx_engine_t *eng, uint32_t dt_ms)
         ui->last_step = eng->step; ui->last_playing = eng->playing;
         ui->needs_redraw = true;
     }
-    if (ui->screen == OMX_SCR_MIXER || ui->screen == OMX_SCR_TRACK || ui->screen == OMX_SCR_KEYB) {
+    if (ui->screen == OMX_SCR_VISUAL || ui->screen == OMX_SCR_MIXER ||
+        ui->screen == OMX_SCR_TRACK  || ui->screen == OMX_SCR_KEYB) {
         ui->needs_redraw = true;
     }
 }
@@ -153,7 +156,7 @@ void omx_ui_service(omx_ui_t *ui, omx_engine_t *eng, uint32_t dt_ms)
 void omx_ui_on_button(omx_ui_t *ui, omx_engine_t *eng, uint16_t btn_id, bool pressed)
 {
     if (!ui || !eng || btn_id >= OMX_BTN_COUNT) return;
-    if (ui->screen == OMX_SCR_SPLASH && pressed) { ui->screen = OMX_SCR_MIXER; ui->needs_redraw = true; }
+    if (ui->screen == OMX_SCR_SPLASH && pressed) { ui->screen = OMX_SCR_VISUAL; ui->needs_redraw = true; }
 
     if (pressed) {
         ui->btn_down[btn_id] = true; ui->btn_hold_ms[btn_id] = 0u; ui->btn_hold_fired[btn_id] = false;
@@ -166,7 +169,7 @@ void omx_ui_on_button(omx_ui_t *ui, omx_engine_t *eng, uint16_t btn_id, bool pre
                     if (eng->bank.slots[s].used) {
                         (void)omx_engine_post_load_slot(eng, s);
                         snprintf(msg, sizeof(msg), "LOADED SONG %s!", sb);
-                        omx_ui_toast(ui, msg); ui->screen = OMX_SCR_MIXER;
+                        omx_ui_toast(ui, msg); ui->screen = OMX_SCR_VISUAL;
                     } else omx_ui_toast(ui, "SLOT IS EMPTY");
                 } else {
                     if (eng->bank.slots[s].used && !ui->slot_confirm_overwrite) {
@@ -177,13 +180,13 @@ void omx_ui_on_button(omx_ui_t *ui, omx_engine_t *eng, uint16_t btn_id, bool pre
                         omx_engine_save_to_slot(eng, s);
                         ui->flash_save_req = true; ui->save_led_ms = 650u;
                         snprintf(msg, sizeof(msg), "SAVED SONG %s!", sb);
-                        omx_ui_toast(ui, msg); ui->screen = OMX_SCR_MIXER;
+                        omx_ui_toast(ui, msg); ui->screen = OMX_SCR_VISUAL;
                     }
                 }
                 ui->needs_redraw = true; return;
             }
             if (btn_id == OMX_BTN_OCT_MINUS) {
-                ui->screen = OMX_SCR_MIXER; omx_ui_toast(ui, "CANCELLED"); ui->needs_redraw = true; return;
+                ui->screen = OMX_SCR_VISUAL; omx_ui_toast(ui, "CANCELLED"); ui->needs_redraw = true; return;
             }
         }
 
@@ -204,7 +207,6 @@ void omx_ui_on_button(omx_ui_t *ui, omx_engine_t *eng, uint16_t btn_id, bool pre
     uint8_t ti = eng->active_trk % OMX_TRACKS;
 
     switch (btn_id) {
-    /* FX / SEL / ENV / LFO: On MIXER select track 1..4 (tap active again to Zoom!); on TRACK Zoom mutate melody L1..L4! */
     case OMX_BTN_FX: case OMX_BTN_SEL: case OMX_BTN_ENV: case OMX_BTN_LFO: {
         uint8_t idx = (uint8_t)(btn_id - OMX_BTN_FX);
         if (ui->screen == OMX_SCR_TRACK) {
@@ -219,7 +221,6 @@ void omx_ui_on_button(omx_ui_t *ui, omx_engine_t *eng, uint16_t btn_id, bool pre
         }
         break;
     }
-    /* SAVE / ARP / SEQ / PLAY: Direct 1-to-1 Mute toggle for Tracks 1..4! (In SLOTS, SAVE toggles mode) */
     case OMX_BTN_SAVE:
         if (ui->screen == OMX_SCR_SLOTS) {
             ui->slot_mode_load = !ui->slot_mode_load;
@@ -238,7 +239,7 @@ void omx_ui_on_button(omx_ui_t *ui, omx_engine_t *eng, uint16_t btn_id, bool pre
         break;
     }
     case OMX_BTN_HOME:
-        ui->screen = (ui->screen == OMX_SCR_MIXER) ? OMX_SCR_TRACK : OMX_SCR_MIXER;
+        ui->screen = (ui->screen == OMX_SCR_VISUAL) ? OMX_SCR_MIXER : OMX_SCR_VISUAL;
         break;
     case OMX_BTN_GLO:
         eng->live.automix = eng->live.automix ? 0u : 1u;
@@ -263,7 +264,7 @@ void omx_ui_on_button(omx_ui_t *ui, omx_engine_t *eng, uint16_t btn_id, bool pre
         }
         break;
     case OMX_BTN_EDIT:
-        if (ui->screen == OMX_SCR_HELP) ui->screen = OMX_SCR_MIXER;
+        if (ui->screen == OMX_SCR_HELP) ui->screen = OMX_SCR_VISUAL;
         else { ui->help_page = 0u; open_screen(ui, OMX_SCR_HELP); }
         break;
     default: break;
@@ -274,21 +275,32 @@ void omx_ui_on_button(omx_ui_t *ui, omx_engine_t *eng, uint16_t btn_id, bool pre
 void omx_ui_on_key(omx_ui_t *ui, omx_engine_t *eng, uint16_t key_id, bool pressed)
 {
     if (!ui || !eng || key_id >= 27u) return;
-    if (ui->screen == OMX_SCR_SPLASH) ui->screen = OMX_SCR_MIXER;
+    if (ui->screen == OMX_SCR_SPLASH) ui->screen = OMX_SCR_VISUAL;
     if (pressed) eng->key_mask |= (1u << key_id); else eng->key_mask &= ~(1u << key_id);
 
     if (eng->kbd_mode == OMX_KBD_PLAY) {
         (void)omx_engine_post_live_key(eng, (uint8_t)key_id, pressed);
+    } else if (key_id >= 23u) {
+        /* Top 4 performance keys (23..26) fire tuned Vocal Chops & Rave/Dub Chord Stabs live! */
+        if (pressed) {
+            static const uint8_t k_perf_stabs[4] = { 0u, 6u, 9u, 7u }; /* HEY Chant, M1 House, Dub Minor9, Hoover */
+            uint8_t base = (eng->live.stab_bank > 0u) ? (uint8_t)(eng->live.stab_bank - 1u) : 0u;
+            uint8_t sid  = (uint8_t)((k_perf_stabs[key_id - 23u] + base) % OMX_VC_COUNT);
+            (void)omx_engine_post_trig_stab(eng, sid, 0);
+            char msg[30];
+            snprintf(msg, sizeof(msg), "STAB: %s!", omx_rom_chops[sid].name);
+            omx_ui_toast(ui, msg);
+        }
     } else {
         uint8_t w = 255u, b = 255u;
-        for (uint16_t k = 0u; k < 27u; ++k) {
+        for (uint16_t k = 0u; k < 23u; ++k) {
             if (!(eng->key_mask & (1u << k))) continue;
             int8_t wi = omx_key_to_white_idx(k), bi = omx_key_to_black_idx(k);
             if (wi >= 0) w = (uint8_t)wi;
             if (bi >= 0) b = (uint8_t)bi;
         }
         eng->chop_white = w; eng->chop_black = b;
-        (void)omx_engine_post_chop_keys(eng, eng->key_mask, w, b);
+        (void)omx_engine_post_chop_keys(eng, eng->key_mask & 0x007FFFFFu, w, b);
     }
     ui->needs_redraw = true;
 }
@@ -296,7 +308,7 @@ void omx_ui_on_key(omx_ui_t *ui, omx_engine_t *eng, uint16_t key_id, bool presse
 void omx_ui_on_encoder(omx_ui_t *ui, omx_engine_t *eng, uint16_t enc_id, int16_t delta)
 {
     if (!ui || !eng || delta == 0) return;
-    if (ui->screen == OMX_SCR_SPLASH) ui->screen = OMX_SCR_MIXER;
+    if (ui->screen == OMX_SCR_SPLASH) ui->screen = OMX_SCR_VISUAL;
     uint8_t ti = eng->active_trk % OMX_TRACKS;
     int dir = (delta > 0) ? 1 : -1;
 
@@ -305,17 +317,18 @@ void omx_ui_on_encoder(omx_ui_t *ui, omx_engine_t *eng, uint16_t enc_id, int16_t
             ui->slot_cursor = (uint8_t)((ui->slot_cursor + OMX_SLOTS + dir) % OMX_SLOTS);
             ui->slot_confirm_overwrite = false;
         } else if (ui->screen == OMX_SCR_HELP) {
-            ui->help_page = (uint8_t)((ui->help_page + 3 + dir) % 3);
+            ui->help_page = (uint8_t)((ui->help_page + 4 + dir) % 4);
         } else {
-            static const omx_screen_t k_cyc[4] = { OMX_SCR_MIXER, OMX_SCR_TRACK, OMX_SCR_GLOBAL, OMX_SCR_KEYB };
+            static const omx_screen_t k_cyc[6] = {
+                OMX_SCR_VISUAL, OMX_SCR_MIXER, OMX_SCR_TRACK, OMX_SCR_GLOBAL, OMX_SCR_ROM, OMX_SCR_KEYB
+            };
             int cur = 0;
-            for (int i = 0; i < 4; ++i) if (ui->screen == k_cyc[i]) cur = i;
-            ui->screen = k_cyc[(cur + 4 + dir) % 4];
+            for (int i = 0; i < 6; ++i) if (ui->screen == k_cyc[i]) cur = i;
+            ui->screen = k_cyc[(cur + 6 + dir) % 6];
         }
         ui->needs_redraw = true; return;
     }
 
-    /* PRESETS encoder = Instant Engine Swapper on Active Track (SUB/PAD/LEAD/KEY/BEAT/WOOD)! */
     if (enc_id == OMX_ENC_PRESETS) {
         uint8_t ne = (uint8_t)((eng->live.trk[ti].engine + OMX_ENG_COUNT + dir) % OMX_ENG_COUNT);
         (void)omx_engine_post_cmd(eng, OMX_CMD_SWAP_ENGINE, ti, ne, next_seed(ui, eng));
@@ -324,7 +337,6 @@ void omx_ui_on_encoder(omx_ui_t *ui, omx_engine_t *eng, uint16_t enc_id, int16_t
         ui->needs_redraw = true; return;
     }
 
-    /* ALGORITHM encoder = Active Track Delay + Reverb Send! */
     if (enc_id == OMX_ENC_ALGORITHM) {
         omx_trk_t *t = &eng->live.trk[ti];
         t->send_dly = (uint8_t)omx_clampi((int)t->send_dly + delta * 3, 0, 100);
@@ -333,11 +345,28 @@ void omx_ui_on_encoder(omx_ui_t *ui, omx_engine_t *eng, uint16_t enc_id, int16_t
     }
 
     if (enc_id < 4u) {
-        if (ui->screen == OMX_SCR_MIXER) {
-            /* Direct 1-to-1 Track Volumes on K1..K4! */
+        omx_trk_t *t = &eng->live.trk[ti];
+        if (ui->screen == OMX_SCR_VISUAL) {
+            if (enc_id == 0u) {
+                eng->live.vis_mode = (uint8_t)((eng->live.vis_mode + OMX_VIS_MODE_COUNT + dir) % OMX_VIS_MODE_COUNT);
+                char msg[28];
+                snprintf(msg, sizeof(msg), "SCENE: %s", omx_vis_mode_name(eng->live.vis_mode));
+                omx_ui_toast(ui, msg);
+            } else if (enc_id == 1u) {
+                t->cutoff = (uint8_t)omx_clampi((int)t->cutoff + delta * 2, 0, 100);
+            } else if (enc_id == 2u) {
+                t->tone = (uint8_t)omx_clampi((int)t->tone + delta * 2, 0, 100);
+            } else {
+                eng->live.stab_bank = (uint8_t)((eng->live.stab_bank + (OMX_VC_COUNT + 1u) + dir) % (OMX_VC_COUNT + 1u));
+                uint8_t sid = (eng->live.stab_bank > 0u) ? (uint8_t)(eng->live.stab_bank - 1u) : 6u;
+                (void)omx_engine_post_trig_stab(eng, sid, 0);
+                char msg[30];
+                snprintf(msg, sizeof(msg), "STAB: %s", (eng->live.stab_bank == 0u) ? "AUTO STYLE" : omx_rom_chops[sid].name);
+                omx_ui_toast(ui, msg);
+            }
+        } else if (ui->screen == OMX_SCR_MIXER) {
             eng->live.trk[enc_id].vol = (uint8_t)omx_clampi((int)eng->live.trk[enc_id].vol + delta * 2, 0, 100);
         } else if (ui->screen == OMX_SCR_TRACK) {
-            omx_trk_t *t = &eng->live.trk[ti];
             if (enc_id == 0u)      t->cutoff = (uint8_t)omx_clampi((int)t->cutoff + delta * 2, 0, 100);
             else if (enc_id == 1u) t->reso   = (uint8_t)omx_clampi((int)t->reso   + delta * 2, 0, 100);
             else if (enc_id == 2u) t->tone   = (uint8_t)omx_clampi((int)t->tone   + delta * 2, 0, 100);
@@ -349,6 +378,22 @@ void omx_ui_on_encoder(omx_ui_t *ui, omx_engine_t *eng, uint16_t enc_id, int16_t
             } else if (enc_id == 1u) eng->live.p[AP_SWING]  = (int16_t)omx_clampi((int)eng->live.p[AP_SWING] + delta, 50, 75);
             else if (enc_id == 2u)   eng->live.p[AP_DELAY]  = (int16_t)omx_clampi((int)eng->live.p[AP_DELAY] + delta * 2, 0, 100);
             else                     eng->live.p[AP_REVERB] = (int16_t)omx_clampi((int)eng->live.p[AP_REVERB] + delta * 2, 0, 100);
+        } else if (ui->screen == OMX_SCR_ROM) {
+            uint8_t rm = OMX_ROM_CFG_MODE(t->rom_cfg);
+            uint8_t wb = OMX_ROM_CFG_BANK(t->rom_cfg);
+            if (enc_id == 0u) {
+                rm = (uint8_t)((rm + 3 + dir) % 3);
+                t->rom_cfg = OMX_ROM_CFG_PACK(rm, wb);
+            } else if (enc_id == 1u) {
+                wb = (uint8_t)((wb + 8 + dir) & 7);
+                t->rom_cfg = OMX_ROM_CFG_PACK(rm, wb);
+            } else if (enc_id == 2u) {
+                eng->live.stab_bank = (uint8_t)((eng->live.stab_bank + (OMX_VC_COUNT + 1u) + dir) % (OMX_VC_COUNT + 1u));
+                if (eng->live.stab_bank > 0u) (void)omx_engine_post_trig_stab(eng, (uint8_t)(eng->live.stab_bank - 1u), 0);
+            } else {
+                eng->live.tex_mode = (uint8_t)((eng->live.tex_mode + 4 + dir) & 3);
+                if (eng->live.tex_mode > 0u && eng->live.tex_lvl < 20u) eng->live.tex_lvl = 28u;
+            }
         } else if (ui->screen == OMX_SCR_KEYB) {
             if (enc_id == 0u) eng->play_mode = (uint8_t)((eng->play_mode + OMX_PMODE_COUNT + dir) % OMX_PMODE_COUNT);
             else if (enc_id == 1u) {
@@ -363,22 +408,29 @@ void omx_ui_on_encoder(omx_ui_t *ui, omx_engine_t *eng, uint16_t enc_id, int16_t
     }
 }
 
-/* ==================== OMNIMATRIX 240x240 RGB565 RENDERERS ==================== */
+/* ==================== OMNIMATRIX v2.0 240x240 RGB565 RENDERERS ==================== */
 
-static void draw_header(omx_gfx_t *g, const omx_engine_t *eng, const char *title, uint16_t col)
+static void draw_header(omx_gfx_t *g, const omx_engine_t *eng, const char *title, uint16_t col, uint32_t anim_ms)
 {
     omx_gfx_fill_rect(g, 0u, 0u, OMX_UI_W, 18u, AN_PANEL2);
     omx_gfx_fill_rect(g, 0u, 18u, OMX_UI_W, 2u, col);
-    omx_gfx_draw_text(g, 5u, 5u, title, col, AN_TRANSP, 1u);
 
+    /* Explicit, unmistakable Auto-Mix status banner showing how to exit! */
+    if (eng->live.automix && ((anim_ms / 1100u) & 1u) == 1u) {
+        omx_gfx_fill_rect(g, 0u, 0u, OMX_UI_W, 18u, AN_MAG);
+        omx_gfx_draw_text(g, 6u, 5u, "AUTOMIX ON -> TAP GLO TO EXIT", AN_WHT, AN_TRANSP, 1u);
+        return;
+    }
+
+    omx_gfx_draw_text(g, 5u, 5u, title, col, AN_TRANSP, 1u);
     if (eng->live.automix) {
-        omx_gfx_fill_rect(g, 104u, 3u, 32u, 12u, AN_MAG);
-        omx_gfx_draw_text(g, 106u, 5u, "AUTO", AN_WHT, AN_TRANSP, 1u);
+        omx_gfx_fill_rect(g, 98u, 3u, 44u, 12u, AN_MAG);
+        omx_gfx_draw_text(g, 101u, 5u, "AUTOMX", AN_WHT, AN_TRANSP, 1u);
     }
     char r[20];
     snprintf(r, sizeof(r), "%s%s %3d", k_notes[eng->live.root % 12u],
              omx_scale_name(eng->live.scale), (int)eng->live.p[AP_BPM]);
-    omx_gfx_draw_text(g, 146u, 5u, r, AN_WHT, AN_TRANSP, 1u);
+    omx_gfx_draw_text(g, 148u, 5u, r, AN_WHT, AN_TRANSP, 1u);
 }
 
 static void draw_footer(omx_ui_t *ui, const omx_engine_t *eng)
@@ -402,10 +454,15 @@ static void draw_footer(omx_ui_t *ui, const omx_engine_t *eng)
     omx_gfx_fill_rect(g, 0u, 220u, OMX_UI_W, 20u, AN_PANEL);
     omx_gfx_fill_rect(g, 0u, 219u, OMX_UI_W, 1u, AN_GRID);
     char sb[4], line[44]; fmt_slot(sb, eng->bank.active_slot);
-    snprintf(line, sizeof(line), "%s %s S%02u/%02u PRS:ENG EDIT*:REC",
-             eng->playing ? "PLAY" : "STOP", sb,
-             (unsigned)(eng->step + 1u), (unsigned)omx_song_length_steps(&eng->live));
-    omx_gfx_draw_text(g, 5u, 226u, line, eng->playing ? AN_GLD : AN_CYN, AN_TRANSP, 1u);
+    if (eng->live.automix) {
+        snprintf(line, sizeof(line), "AUTOMIX LIVE (TAP GLO=OFF) S%02u", (unsigned)(eng->step + 1u));
+        omx_gfx_draw_text(g, 5u, 226u, line, AN_MAG, AN_TRANSP, 1u);
+    } else {
+        snprintf(line, sizeof(line), "%s %s S%02u/%02u HOME:MIX K1:SCN",
+                 eng->playing ? "PLAY" : "STOP", sb,
+                 (unsigned)(eng->step + 1u), (unsigned)omx_song_length_steps(&eng->live));
+        omx_gfx_draw_text(g, 5u, 226u, line, eng->playing ? AN_GLD : AN_CYN, AN_TRANSP, 1u);
+    }
 }
 
 static void render_splash(omx_ui_t *ui)
@@ -413,13 +470,50 @@ static void render_splash(omx_ui_t *ui)
     omx_gfx_t *g = &ui->gfx;
     omx_gfx_fill_rect(g, 0u, 0u, OMX_UI_W, OMX_UI_H, AN_BG);
     for (int i = 0; i < 6; ++i) {
-        omx_gfx_fill_rect(g, (uint16_t)(16 + i * 36), 44u, 28u, 52u, k_eng_col[i]);
-        omx_gfx_draw_text(g, (uint16_t)(19 + i * 36), 66u, omx_engine_name((uint8_t)i), AN_BG, AN_TRANSP, 1u);
+        omx_gfx_fill_rect(g, (uint16_t)(16 + i * 36), 40u, 28u, 48u, k_eng_col[i]);
+        omx_gfx_draw_text(g, (uint16_t)(19 + i * 36), 60u, omx_engine_name((uint8_t)i), AN_BG, AN_TRANSP, 1u);
     }
-    omx_gfx_draw_text(g, 28u, 122u, "OMNIMATRIX", AN_GLD, AN_TRANSP, 3u);
-    omx_gfx_draw_text(g, 22u, 158u, "4-TRACK OPEN MATRIX GROOVEBOX", AN_CYN, AN_TRANSP, 1u);
-    omx_gfx_draw_text(g, 20u, 174u, "SUB + PAD + LEAD + KEY + BEAT + WOOD", AN_WHT, AN_TRANSP, 1u);
-    omx_gfx_draw_text(g, 44u, 198u, "PROJETO PRIMATA // V1.0", AN_MAG, AN_TRANSP, 1u);
+    omx_gfx_draw_text(g, 28u, 110u, "OMNIMATRIX", AN_GLD, AN_TRANSP, 3u);
+    omx_gfx_draw_text(g, 18u, 146u, "HYBRID ROM + 128 WAVETABLES", AN_CYN, AN_TRANSP, 1u);
+    omx_gfx_draw_text(g, 22u, 162u, "5 DEMOSCENE & VAPORWAVE FX", AN_MAG, AN_TRANSP, 1u);
+    omx_gfx_draw_text(g, 40u, 194u, "PROJETO PRIMATA // V2.0", AN_EMR, AN_TRANSP, 1u);
+}
+
+static void render_visual_stage(omx_ui_t *ui, const omx_engine_t *eng)
+{
+    omx_gfx_t *g = &ui->gfx;
+    uint8_t scn = omx_vis_active_scene(&ui->vis, eng);
+    char hdr[20];
+    if (eng->live.vis_mode == 0u) {
+        snprintf(hdr, sizeof(hdr), "A:%s", omx_vis_mode_name(scn));
+    } else {
+        snprintf(hdr, sizeof(hdr), "%s", omx_vis_mode_name(scn));
+    }
+    draw_header(g, eng, hdr, AN_MAG, ui->anim_ms);
+
+    /* Render 240x184 (y=20..203) 25-30 FPS Demoscene / Vaporwave canvas */
+    omx_vis_render(g, &ui->vis, eng, ui->anim_ms);
+
+    /* High-contrast 4-Track HUD Strip at y=204..218 (always legible!) */
+    omx_gfx_fill_rect(g, 0u, 204u, OMX_UI_W, 15u, 0x0821u);
+    for (uint8_t k = 0u; k < OMX_TRACKS; ++k) {
+        const omx_trk_t *t = &eng->live.trk[k];
+        uint16_t bx = (uint16_t)(2u + k * 59u);
+        uint16_t col = k_eng_col[t->engine % OMX_ENG_COUNT];
+        bool act = (eng->active_trk == k);
+        omx_gfx_fill_rect(g, bx, 205u, 57u, 13u, AN_PANEL);
+        if (!t->mute) {
+            uint16_t vw = (uint16_t)(eng->voices[k].vu * 53.0f);
+            if (vw > 53u) vw = 53u;
+            if (vw > 0u) omx_gfx_fill_rect(g, (uint16_t)(bx + 2u), 215u, vw, 2u, col);
+        }
+        omx_gfx_draw_rect(g, bx, 205u, 57u, 13u, act ? AN_WHT : (t->mute ? AN_RED : col));
+        char lb[10];
+        if (t->mute) snprintf(lb, sizeof(lb), "%u:MUTE", (unsigned)(k + 1u));
+        else         snprintf(lb, sizeof(lb), "%u:%s",  (unsigned)(k + 1u), omx_engine_name(t->engine));
+        omx_gfx_draw_text(g, (uint16_t)(bx + 4u), 208u, lb, t->mute ? AN_RED : AN_WHT, AN_TRANSP, 1u);
+    }
+    draw_footer(ui, eng);
 }
 
 static void render_mixer(omx_ui_t *ui, const omx_engine_t *eng)
@@ -427,9 +521,8 @@ static void render_mixer(omx_ui_t *ui, const omx_engine_t *eng)
     omx_gfx_t *g = &ui->gfx;
     uint16_t bg = (ui->beat1_flash_ms > 0u) ? 0x10A4u : AN_BG;
     omx_gfx_fill_rect(g, 0u, 0u, OMX_UI_W, OMX_UI_H, bg);
-    draw_header(g, eng, "OMNI MIXER", AN_GLD);
+    draw_header(g, eng, "OMNI MIXER", AN_GLD, ui->anim_ms);
 
-    /* 4 Open-Engine Track Columns (x=4..236, y=24..174) */
     for (uint8_t k = 0u; k < OMX_TRACKS; ++k) {
         const omx_trk_t *t = &eng->live.trk[k];
         uint16_t x = (uint16_t)(4u + k * 59u);
@@ -439,18 +532,15 @@ static void render_mixer(omx_ui_t *ui, const omx_engine_t *eng)
         omx_gfx_fill_rect(g, x, 24u, 55u, 148u, act ? AN_PANEL2 : AN_PANEL);
         omx_gfx_draw_rect(g, x, 24u, 55u, 148u, act ? AN_WHT : (t->mute ? AN_GRID : col));
 
-        /* Track # + Engine Name Banner */
         omx_gfx_fill_rect(g, (uint16_t)(x + 2u), 26u, 51u, 15u, t->mute ? AN_GRID : col);
         char hdr[10]; snprintf(hdr, sizeof(hdr), "T%u:%s", (unsigned)(k + 1u), omx_engine_name(t->engine));
         omx_gfx_draw_text(g, (uint16_t)(x + 5u), 30u, hdr, AN_BG, AN_TRANSP, 1u);
 
-        /* Origin Badge [GEN]/[USR]/[INS] */
         const char *ot = (t->origin == OMX_ORIGIN_USER) ? "USR" : ((t->origin == OMX_ORIGIN_INSPIRED) ? "INS" : "GEN");
         uint16_t oc = (t->origin == OMX_ORIGIN_USER) ? AN_CYN : ((t->origin == OMX_ORIGIN_INSPIRED) ? AN_MAG : AN_GRN);
         omx_gfx_draw_text(g, (uint16_t)(x + 6u), 45u, ot, oc, AN_TRANSP, 1u);
         omx_gfx_draw_text(g, (uint16_t)(x + 32u), 45u, t->mute ? "MUT" : "ON", t->mute ? AN_RED : AN_WHT, AN_TRANSP, 1u);
 
-        /* Vertical Volume Fader + Live VU Meter Side-by-Side */
         uint16_t fh = (uint16_t)((t->vol * 78u) / 100u);
         omx_gfx_fill_rect(g, (uint16_t)(x + 10u), 58u, 14u, 78u, AN_BG);
         if (fh > 0u) omx_gfx_fill_rect(g, (uint16_t)(x + 10u), (uint16_t)(136u - fh), 14u, fh, t->mute ? AN_DIM : col);
@@ -462,11 +552,9 @@ static void render_mixer(omx_ui_t *ui, const omx_engine_t *eng)
         if (vh > 0u) omx_gfx_fill_rect(g, (uint16_t)(x + 30u), (uint16_t)(136u - vh), 14u, vh, (vh > 64u) ? AN_RED : AN_GRN);
         omx_gfx_draw_rect(g, (uint16_t)(x + 30u), 58u, 14u, 78u, AN_GRID);
 
-        /* Volume % + K# Label */
         char vb[10]; snprintf(vb, sizeof(vb), "K%u:%3u", (unsigned)(k + 1u), (unsigned)t->vol);
         omx_gfx_draw_text(g, (uint16_t)(x + 5u), 142u, vb, AN_WHT, AN_TRANSP, 1u);
 
-        /* Mini 8-step activity pips */
         for (uint8_t s = 0u; s < 8u; ++s) {
             uint8_t si = (uint8_t)((eng->step / 8u) * 8u + s);
             bool on = (t->steps[si % OMX_STEPS].r_flags & OMX_RF_ON) != 0u;
@@ -475,7 +563,6 @@ static void render_mixer(omx_ui_t *ui, const omx_engine_t *eng)
         }
     }
 
-    /* Master Stereo Oscilloscope Strip (y=178..214) */
     omx_gfx_fill_rect(g, 4u, 178u, 232u, 36u, AN_PANEL);
     omx_gfx_draw_rect(g, 4u, 178u, 232u, 36u, AN_GLD);
     uint32_t r0 = eng->fx.scope_w;
@@ -500,17 +587,17 @@ static void render_track_zoom(omx_ui_t *ui, const omx_engine_t *eng)
 
     omx_gfx_fill_rect(g, 0u, 0u, OMX_UI_W, OMX_UI_H, AN_BG);
     char hdr[20]; snprintf(hdr, sizeof(hdr), "T%u %s ZOOM", (unsigned)(ti + 1u), omx_engine_name(t->engine));
-    draw_header(g, eng, hdr, col);
+    draw_header(g, eng, hdr, col, ui->anim_ms);
 
-    /* Top bar: Engine selector & FX Sends */
     omx_gfx_fill_rect(g, 6u, 24u, 228u, 22u, AN_PANEL);
     omx_gfx_draw_rect(g, 6u, 24u, 228u, 22u, col);
     char info[42];
-    snprintf(info, sizeof(info), "PRS:%s  DLY:%u%% REV:%u%%",
-             omx_engine_name(t->engine), (unsigned)t->send_dly, (unsigned)t->send_rev);
-    omx_gfx_draw_text(g, 12u, 31u, info, AN_WHT, AN_TRANSP, 1u);
+    snprintf(info, sizeof(info), "%s | WT:%s | D%u/R%u",
+             omx_rom_mode_name(OMX_ROM_CFG_MODE(t->rom_cfg)),
+             omx_wt_bank_name(OMX_ROM_CFG_BANK(t->rom_cfg)),
+             (unsigned)t->send_dly, (unsigned)t->send_rev);
+    omx_gfx_draw_text(g, 10u, 31u, info, AN_WHT, AN_TRANSP, 1u);
 
-    /* 4 Live Track Knobs (CUT, RES, TONE, DECAY) */
     char v0[8], v1[8], v2[8], v3[8];
     snprintf(v0, sizeof(v0), "%u%%", (unsigned)t->cutoff);
     snprintf(v1, sizeof(v1), "%u%%", (unsigned)t->reso);
@@ -518,7 +605,7 @@ static void render_track_zoom(omx_ui_t *ui, const omx_engine_t *eng)
     snprintf(v3, sizeof(v3), "%u%%", (unsigned)t->decay);
     omx_gfx_acid_knob(g,  62,  94, 17, t->cutoff, col, "CUT/FLT", v0);
     omx_gfx_acid_knob(g, 178,  94, 17, t->reso,   col, "RES/WGT", v1);
-    omx_gfx_acid_knob(g,  62, 166, 17, t->tone,   col, "TONE/MD", v2);
+    omx_gfx_acid_knob(g,  62, 166, 17, t->tone,   col, "TONE/WT", v2);
     omx_gfx_acid_knob(g, 178, 166, 17, t->decay,  col, "DECAY",   v3);
     draw_footer(ui, eng);
 }
@@ -527,7 +614,7 @@ static void render_global(omx_ui_t *ui, const omx_engine_t *eng)
 {
     omx_gfx_t *g = &ui->gfx;
     omx_gfx_fill_rect(g, 0u, 0u, OMX_UI_W, OMX_UI_H, AN_BG);
-    draw_header(g, eng, "GLOBAL & FX", AN_CYN);
+    draw_header(g, eng, "GLOBAL & FX", AN_CYN, ui->anim_ms);
     char v0[8], v1[8], v2[8], v3[8];
     snprintf(v0, sizeof(v0), "%d",   (int)eng->live.p[AP_BPM]);
     snprintf(v1, sizeof(v1), "%d%%", (int)eng->live.p[AP_SWING]);
@@ -540,6 +627,28 @@ static void render_global(omx_ui_t *ui, const omx_engine_t *eng)
     draw_footer(ui, eng);
 }
 
+static void render_rom_page(omx_ui_t *ui, const omx_engine_t *eng)
+{
+    omx_gfx_t *g = &ui->gfx;
+    uint8_t ti = eng->active_trk % OMX_TRACKS;
+    const omx_trk_t *t = &eng->live.trk[ti];
+    uint8_t rm = OMX_ROM_CFG_MODE(t->rom_cfg);
+    uint8_t wb = OMX_ROM_CFG_BANK(t->rom_cfg);
+
+    omx_gfx_fill_rect(g, 0u, 0u, OMX_UI_W, OMX_UI_H, AN_BG);
+    char hdr[20]; snprintf(hdr, sizeof(hdr), "ROM & STAB T%u", (unsigned)(ti + 1u));
+    draw_header(g, eng, hdr, AN_EMR, ui->anim_ms);
+
+    const char *st_nm = (eng->live.stab_bank == 0u)
+        ? "AUTO" : omx_rom_chops[(eng->live.stab_bank - 1u) % OMX_VC_COUNT].name;
+    omx_gfx_acid_knob(g,  62,  94, 17, (uint8_t)((rm * 100u) / 2u), AN_GLD, "K1 ROM MD", omx_rom_mode_name(rm));
+    omx_gfx_acid_knob(g, 178,  94, 17, (uint8_t)((wb * 100u) / 7u), AN_CYN, "K2 WTABLE", omx_wt_bank_name(wb));
+    omx_gfx_acid_knob(g,  62, 166, 17, (uint8_t)((eng->live.stab_bank * 100u) / 12u), AN_MAG, "K3 STAB", st_nm);
+    omx_gfx_acid_knob(g, 178, 166, 17, (uint8_t)((eng->live.tex_mode * 100u) / 3u), AN_EMR, "K4 TEXTUR",
+                      omx_tex_mode_name(eng->live.tex_mode));
+    draw_footer(ui, eng);
+}
+
 static void render_keyb(omx_ui_t *ui, const omx_engine_t *eng)
 {
     omx_gfx_t *g = &ui->gfx;
@@ -547,7 +656,7 @@ static void render_keyb(omx_ui_t *ui, const omx_engine_t *eng)
     const omx_trk_t *t = &eng->live.trk[ti];
     omx_gfx_fill_rect(g, 0u, 0u, OMX_UI_W, OMX_UI_H, AN_BG);
     char hdr[20]; snprintf(hdr, sizeof(hdr), "REC T%u:%s", (unsigned)(ti + 1u), omx_engine_name(t->engine));
-    draw_header(g, eng, hdr, eng->rec_arm ? AN_RED : AN_CYN);
+    draw_header(g, eng, hdr, eng->rec_arm ? AN_RED : AN_CYN, ui->anim_ms);
 
     char v0[10], v1[10], v2[10], v3[10];
     snprintf(v0, sizeof(v0), "%s", k_pmode[eng->play_mode % OMX_PMODE_COUNT]);
@@ -580,7 +689,7 @@ static void render_keyb(omx_ui_t *ui, const omx_engine_t *eng)
         omx_gfx_draw_rect(g, kx, 108u, 12u, 62u, AN_BG);
     }
     omx_gfx_draw_text(g, 8u, 180u, "REC TAP:ARM  HOLD:CLEAR TRACK", AN_YEL, AN_TRANSP, 1u);
-    omx_gfx_draw_text(g, 8u, 194u, "EDIT HOLD:EXIT TO MIXER/CHOP", AN_CYN, AN_TRANSP, 1u);
+    omx_gfx_draw_text(g, 8u, 194u, "EDIT HOLD:EXIT TO STAGE/CHOP", AN_CYN, AN_TRANSP, 1u);
     draw_footer(ui, eng);
 }
 
@@ -588,7 +697,7 @@ static void render_slots(omx_ui_t *ui, const omx_engine_t *eng)
 {
     omx_gfx_t *g = &ui->gfx;
     omx_gfx_fill_rect(g, 0u, 0u, OMX_UI_W, OMX_UI_H, AN_BG);
-    draw_header(g, eng, ui->slot_mode_load ? "LOAD SONG" : "SAVE SONG", AN_GLD);
+    draw_header(g, eng, ui->slot_mode_load ? "LOAD SONG" : "SAVE SONG", AN_GLD, ui->anim_ms);
     for (uint8_t r = 0u; r < 2u; ++r) {
         for (uint8_t c = 0u; c < 8u; ++c) {
             uint8_t s = (uint8_t)(r * 8u + c);
@@ -609,26 +718,31 @@ static void render_help(omx_ui_t *ui, const omx_engine_t *eng)
 {
     omx_gfx_t *g = &ui->gfx;
     omx_gfx_fill_rect(g, 0u, 0u, OMX_UI_W, OMX_UI_H, AN_BG);
-    char hdr[20]; snprintf(hdr, sizeof(hdr), "OMNI HELP %u/3", (unsigned)(ui->help_page + 1u));
-    draw_header(g, eng, hdr, AN_CYN);
+    char hdr[20]; snprintf(hdr, sizeof(hdr), "OMNI HELP %u/4", (unsigned)(ui->help_page + 1u));
+    draw_header(g, eng, hdr, AN_CYN, ui->anim_ms);
     omx_gfx_acid_help_board(g, ui->anim_ms);
     omx_gfx_fill_rect(g, 6u, 146u, 228u, 70u, AN_PANEL2);
     omx_gfx_draw_rect(g, 6u, 146u, 228u, 70u, AN_CYN);
     if (ui->help_page == 0u) {
-        omx_gfx_draw_text(g, 10u, 152u, "MIXER: K1..4 VOL  SV/AR/SQ/PL:MUTE", AN_GLD, AN_TRANSP, 1u);
+        omx_gfx_draw_text(g, 10u, 152u, "HOME TAP: VISUAL STAGE <-> MIXER", AN_GLD, AN_TRANSP, 1u);
         omx_gfx_draw_text(g, 10u, 166u, "FX/SEL/ENV/LFO: FOCUS TRACK 1..4", AN_CYN, AN_TRANSP, 1u);
-        omx_gfx_draw_text(g, 10u, 180u, "PRESETS KNOB: SWAP ENGINE LIVE!", AN_YEL, AN_TRANSP, 1u);
-        omx_gfx_draw_text(g, 10u, 194u, "GLO TAP:AUTOMIX  HOLD:NEW SONG", AN_MAG, AN_TRANSP, 1u);
+        omx_gfx_draw_text(g, 10u, 180u, "SAVE/ARP/SEQ/PLAY: MUTE T1..T4", AN_YEL, AN_TRANSP, 1u);
+        omx_gfx_draw_text(g, 10u, 194u, "GLO TAP:AUTOMIX ON/OFF  HOLD:NEW", AN_MAG, AN_TRANSP, 1u);
     } else if (ui->help_page == 1u) {
+        omx_gfx_draw_text(g, 10u, 152u, "STAGE K1: 5 VISUALS + AUTO-SCENE", AN_MAG, AN_TRANSP, 1u);
+        omx_gfx_draw_text(g, 10u, 166u, "VAPOR84 / PLASMA / MANDALA / CRT", AN_CYN, AN_TRANSP, 1u);
+        omx_gfx_draw_text(g, 10u, 180u, "STAGE K2:CUTOFF K3:TONE K4:STAB", AN_YEL, AN_TRANSP, 1u);
+        omx_gfx_draw_text(g, 10u, 194u, "TOP 4 KEYS (24..27): VOCAL STABS", AN_GRN, AN_TRANSP, 1u);
+    } else if (ui->help_page == 2u) {
+        omx_gfx_draw_text(g, 10u, 152u, "ROM PAGE: HYBRID D50 / VINTAGE", AN_EMR, AN_TRANSP, 1u);
+        omx_gfx_draw_text(g, 10u, 166u, "8 WAVETABLE BANKS (128 FRAMES!)", AN_GLD, AN_TRANSP, 1u);
+        omx_gfx_draw_text(g, 10u, 180u, "12 TUNED CHANTS & RAVE/DUB STABS", AN_MAG, AN_TRANSP, 1u);
+        omx_gfx_draw_text(g, 10u, 194u, "ANALOG TEXTURES: VINYL/TAPE/AIR", AN_CYN, AN_TRANSP, 1u);
+    } else {
         omx_gfx_draw_text(g, 10u, 152u, "EDIT HOLD(0.7S): KEYB/REC/ARP!", AN_YEL, AN_TRANSP, 1u);
         omx_gfx_draw_text(g, 10u, 166u, "REC ON [USER] TRACK = INSPIRE!", AN_MAG, AN_TRANSP, 1u);
-        omx_gfx_draw_text(g, 10u, 180u, "HOME HOLD: UNDO (8 LEVELS)", AN_GRN, AN_TRANSP, 1u);
-        omx_gfx_draw_text(g, 10u, 194u, "SAVE HOLD: 16 FULL SONG SLOTS", AN_ORG, AN_TRANSP, 1u);
-    } else {
-        omx_gfx_draw_text(g, 10u, 152u, "6 OPEN ENGINES ON EVERY TRACK:", AN_GLD, AN_TRANSP, 1u);
-        omx_gfx_draw_text(g, 10u, 166u, " SUB  PAD  LEAD  KEY  BEAT  WOOD", AN_WHT, AN_TRANSP, 1u);
-        omx_gfx_draw_text(g, 10u, 180u, "STACK DUPLICATE ENGINES FREELY!", AN_CYN, AN_TRANSP, 1u);
-        omx_gfx_draw_text(g, 10u, 194u, "27 KEYS: MASTER CHOP OR KEYB REC", AN_GRN, AN_TRANSP, 1u);
+        omx_gfx_draw_text(g, 10u, 180u, "PRESETS KNOB: SWAP 6 ENGINES!", AN_GLD, AN_TRANSP, 1u);
+        omx_gfx_draw_text(g, 10u, 194u, "HOME HOLD:UNDO  SAVE HOLD:SLOTS", AN_ORG, AN_TRANSP, 1u);
     }
     draw_footer(ui, eng);
 }
@@ -639,13 +753,15 @@ void omx_ui_render(omx_ui_t *ui, const omx_engine_t *eng)
     ui->needs_redraw = false;
     switch (ui->screen) {
     case OMX_SCR_SPLASH: render_splash(ui); break;
+    case OMX_SCR_VISUAL: render_visual_stage(ui, eng); break;
     case OMX_SCR_MIXER:  render_mixer(ui, eng); break;
     case OMX_SCR_TRACK:  render_track_zoom(ui, eng); break;
     case OMX_SCR_GLOBAL: render_global(ui, eng); break;
+    case OMX_SCR_ROM:    render_rom_page(ui, eng); break;
     case OMX_SCR_KEYB:   render_keyb(ui, eng); break;
     case OMX_SCR_SLOTS:  render_slots(ui, eng); break;
     case OMX_SCR_HELP:   render_help(ui, eng); break;
-    default:             render_mixer(ui, eng); break;
+    default:             render_visual_stage(ui, eng); break;
     }
     if (eng->rec_arm) {
         uint16_t rc = ((ui->anim_ms / 180u) & 1u) ? AN_RED : AN_ORG;
@@ -672,7 +788,7 @@ uint8_t omx_ui_btn_led(const omx_ui_t *ui, const omx_engine_t *eng, uint16_t btn
     case OMX_BTN_GLO:  return eng->live.automix ? (blink ? 3u : 1u) : 1u;
     case OMX_BTN_EDIT: return (eng->kbd_mode == OMX_KBD_PLAY) ? (blink ? 3u : 2u) : 1u;
     case OMX_BTN_REC:  return eng->rec_arm ? (blink ? 3u : 1u) : 2u;
-    case OMX_BTN_HOME: return (ui->screen == OMX_SCR_MIXER) ? 2u : 1u;
+    case OMX_BTN_HOME: return (ui->screen == OMX_SCR_MIXER) ? 3u : 2u;
     default: return 0u;
     }
 }
@@ -681,6 +797,9 @@ uint8_t omx_ui_key_led(const omx_ui_t *ui, const omx_engine_t *eng, uint16_t key
 {
     if (!ui || !eng || key_id >= 27u) return 0u;
     if (eng->key_mask & (1u << key_id)) return 3u;
+    if (eng->kbd_mode == OMX_KBD_CHOP && key_id >= 23u) {
+        return (eng->stab_flash > 0.25f) ? 3u : 1u; /* Top 4 keys glow softly as live Vocal/Rave Stab triggers! */
+    }
     if (eng->playing) {
         uint8_t ti = eng->active_trk % OMX_TRACKS;
         uint8_t lm = eng->voices[ti].last_midi;

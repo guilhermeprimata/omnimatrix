@@ -68,7 +68,7 @@ static uint32_t g_audio_late, g_audio_blocks, g_tick_hist[64];
 static uint32_t g_prev_isr_t0, g_isr_gap_max;
 static uint8_t  g_cpu_peak, g_dsp_peak, g_cpu_load;
 static uint32_t g_midi_tx_drops, g_midi_rx_drops;
-static uint16_t g_fb[OMX_DISP_W * OMX_DISP_H];
+static uint16_t g_fb[OMX_DISP_W * OMX_DISP_H] __attribute__((aligned(4)));
 static volatile uint8_t g_trs_ring[256] __attribute__((aligned(16)));
 static uint32_t g_trs_r = 0u, g_trs_w = 0u;
 

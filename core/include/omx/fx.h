@@ -1,4 +1,4 @@
-/* OMNIMATRIX v1.0.0 - Shared Master FX Bus (Send Stereo Delay + Send FDN Reverb + Tape Comp + Sub-Mono Limiter) */
+/* OMNIMATRIX v2.0.0 - Shared Master FX Bus (Send Stereo Delay + Send FDN Reverb + Tape Comp + Sub-Mono Limiter) */
 #ifndef OMX_FX_H
 #define OMX_FX_H
 
@@ -19,7 +19,7 @@ typedef struct {
     float     dly_len_cur, dly_lp[2];
     omx_svf_t dly_hp[2];
 
-    /* Shared Send 4-Line FDN Reverb (int16 = ~16.8 KiB -> massive SRAM savings!) */
+    /* Shared Send 4-Line FDN Reverb (int16 = ~16.8 KiB) */
     int16_t   rev_buf[OMX_REV_LINES][OMX_REV_MAX];
     uint32_t  rev_w[OMX_REV_LINES];
     float     rev_lp[OMX_REV_LINES];
@@ -30,6 +30,8 @@ typedef struct {
     float     lim_gain, auto_env, auto_gain, dc_x[2], dc_y[2];
     float     peak;
     int8_t    scope[128];
+    int8_t    scope_l[128];
+    int8_t    scope_r[128];
     uint32_t  scope_w, scope_div;
 } omx_fx_t;
 

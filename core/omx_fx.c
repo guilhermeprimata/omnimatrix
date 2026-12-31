@@ -189,8 +189,13 @@ void omx_fx_post_chop(omx_fx_t *f, const omx_track_t *song, float *io_l, float *
         if (a > blk_pk) blk_pk = a;
         if (++f->scope_div >= 3u) {
             f->scope_div = 0u;
-            int sv = (int)(0.5f * (l + r) * 115.0f);
-            f->scope[f->scope_w & 127u] = (int8_t)omx_clampi(sv, -127, 127);
+            uint32_t sw = f->scope_w & 127u;
+            int sv  = (int)(0.5f * (l + r) * 115.0f);
+            int svl = (int)(l * 115.0f);
+            int svr = (int)(r * 115.0f);
+            f->scope[sw]   = (int8_t)omx_clampi(sv,  -127, 127);
+            f->scope_l[sw] = (int8_t)omx_clampi(svl, -127, 127);
+            f->scope_r[sw] = (int8_t)omx_clampi(svr, -127, 127);
             f->scope_w++;
         }
     }

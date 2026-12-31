@@ -1,4 +1,4 @@
-/* OMNIMATRIX v1.0.0 - 4-Track Open-Engine Groovebox Engine (6 Engines x 4 Tracks + Shared FX + CHOP + Rec) */
+/* OMNIMATRIX v2.0.0 - 4-Track Open-Engine Hybrid ROM + Demoscene Groovebox Engine */
 #ifndef OMX_ENGINE_H
 #define OMX_ENGINE_H
 
@@ -20,6 +20,7 @@ typedef enum {
     OMX_CMD_ALTER_MELODY,  /* a = trk_idx, b = level 1..4 */
     OMX_CMD_ALTER_RHYTHM,  /* a = trk_idx, b = level 1..4 */
     OMX_CMD_SWAP_ENGINE,   /* a = trk_idx, b = new_engine 0..5 */
+    OMX_CMD_TRIG_STAB,     /* a = stab_idx 0..11, b = semi_offset + 12 */
     OMX_CMD_UNDO,
     OMX_CMD_CHOP_KEYS,
     OMX_CMD_LIVE_KEY,      /* a = key_id, b = pressed */
@@ -59,6 +60,17 @@ typedef struct {
     /* Club Auto-Mix state */
     uint8_t      automix_bar;
     uint8_t      automix_scene;
+
+    /* Global Pitch-Tracked ROM Vocal Chop / Club Chant / Rave & Dub Stab Voice + Analog Texture */
+    float        stab_pos;
+    float        stab_rate;
+    float        stab_vel;
+    float        stab_pan;
+    uint8_t      stab_active_id;             /* 0..11 or 0xFF when idle */
+    uint8_t      stab_last_id;               /* Most recent stab index for UI readout */
+    float        stab_flash;                 /* 0..1 pulse for Demoscene visual explosions */
+    float        tex_pos_l;
+    float        tex_pos_r;
 
     /* Live Play / Step-Seq / Arpeggiator / Recording state (operates on active_trk!) */
     uint8_t      kbd_mode;                   /* OMX_KBD_CHOP or OMX_KBD_PLAY */
@@ -107,6 +119,7 @@ bool     omx_engine_post_cmd(omx_engine_t *eng, uint8_t cmd_type, uint8_t a, uin
 bool     omx_engine_post_undo(omx_engine_t *eng);
 bool     omx_engine_post_chop_keys(omx_engine_t *eng, uint32_t key_mask, uint8_t white_idx, uint8_t black_idx);
 bool     omx_engine_post_live_key(omx_engine_t *eng, uint8_t key_id, bool pressed);
+bool     omx_engine_post_trig_stab(omx_engine_t *eng, uint8_t stab_idx, int8_t semi_ofs);
 bool     omx_engine_post_load_slot(omx_engine_t *eng, uint8_t slot);
 bool     omx_engine_post_midi_byte(omx_engine_t *eng, uint8_t byte);
 bool     omx_engine_post_panic(omx_engine_t *eng);

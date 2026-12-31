@@ -1,4 +1,4 @@
-/* OMNIMATRIX v1.0.0 - 4-Track Open-Engine Groovebox Audio Engine */
+/* OMNIMATRIX v2.0.0 - 4-Track Open-Engine Hybrid ROM + Vocal Chop/Stab + Texture Audio Engine */
 #include "omx/engine.h"
 #include <string.h>
 
@@ -8,6 +8,51 @@ static void midi_tx_push(omx_engine_t *eng, uint8_t b)
 {
     uint8_t next = (uint8_t)((eng->midi_tx_w + 1u) & 31u);
     if (next != eng->midi_tx_r) { eng->midi_tx_buf[eng->midi_tx_w] = b; eng->midi_tx_w = next; }
+}
+
+static void trigger_rom_stab_now(omx_engine_t *eng, uint8_t stab_idx, int8_t semi_ofs, float vel)
+{
+    uint8_t idx = stab_idx % OMX_VC_COUNT;
+    const omx_rom_sample_t *s = &omx_rom_chops[idx];
+    int root_pc = (int)(eng->live.root % 12u);
+    int target_midi = 60 + ((root_pc <= 6) ? root_pc : (root_pc - 12))
+                    + (int)semi_ofs + (int)omx_clampi(eng->live.p[AP_TUNE], -12, 12);
+    float hz = omx_midi_hz((float)omx_clampi(target_midi, 42, 78));
+    float pr = hz / (s->base_hz > 20.0f ? s->base_hz : 261.6256f);
+    eng->stab_active_id = idx;
+    eng->stab_last_id   = idx;
+    eng->stab_pos       = 0.0f;
+    eng->stab_rate      = (OMX_ROM_SR / (float)eng->sr) * omx_clampf(pr, 0.50f, 2.0f);
+    eng->stab_vel       = omx_clampf(vel, 0.25f, 0.95f);
+    eng->stab_pan       = ((idx & 1u) != 0u) ? 0.62f : 0.38f;
+    eng->stab_flash     = 1.0f;
+}
+
+static uint8_t pick_style_stab(const omx_engine_t *eng, bool is_drop)
+{
+    if (eng->live.stab_bank >= 1u && eng->live.stab_bank <= OMX_VC_COUNT) {
+        return (uint8_t)(eng->live.stab_bank - 1u);
+    }
+    /* Style-matched Vocal Chops (on turnarounds) & Rave/Dub Chord Stabs (on drops)! */
+    static const uint8_t k_drop_stab[OMX_STYLE_COUNT] = {
+        6u,  /* CLUB   -> ST_M1_HOUSE */
+        7u,  /* ACID   -> ST_RAVE_HOOVER */
+        6u,  /* HOUSE  -> ST_M1_HOUSE */
+        11u, /* TECHNO -> ST_DETROIT_STR */
+        9u,  /* DUB    -> ST_DUB_MINOR9 */
+        8u,  /* TRAP   -> ST_ORCH_HIT */
+        10u, /* HIPHOP -> ST_REGGAE_HORN */
+        8u,  /* SYNTHW -> ST_ORCH_HIT */
+        10u, /* AFRO   -> ST_REGGAE_HORN */
+        3u,  /* AMBIEN -> VC_AAH_CHOIR */
+        7u,  /* DNB    -> ST_RAVE_HOOVER */
+        8u   /* CHIP   -> ST_ORCH_HIT */
+    };
+    static const uint8_t k_fill_vox[OMX_STYLE_COUNT] = {
+        0u, 5u, 1u, 4u, 10u, 0u, 2u, 3u, 0u, 3u, 2u, 5u
+    };
+    uint8_t sty = (uint8_t)(omx_clampi(eng->live.p[AP_COMPLEXITY], 0, OMX_STYLE_COUNT - 1));
+    return is_drop ? k_drop_stab[sty] : k_fill_vox[sty];
 }
 
 void omx_engine_push_undo(omx_engine_t *eng)
@@ -58,6 +103,9 @@ void omx_engine_init(omx_engine_t *eng, uint32_t sample_rate)
     for (uint8_t k = 0u; k < OMX_TRACKS; ++k) eng->gate_off_at[k] = OMX_NONE_U32;
     eng->chop_white = 255u; eng->chop_black = 255u;
     eng->arp_rate = 1u; eng->arp_dir = 1;
+    eng->stab_active_id = 0xFFu;
+    eng->tex_pos_l = 0.0f;
+    eng->tex_pos_r = 4093.0f; /* Prime stereo decorrelation offset! */
 
     omx_spsc_init(&eng->cmd_q);
     eng->bank.magic = OMX_MAGIC;
@@ -218,7 +266,6 @@ static void automix_on_bar(omx_engine_t *eng)
     eng->automix_bar++;
     if ((eng->automix_bar & 3u) != 0u) return; /* Evolve smoothly every 4 bars */
     eng->automix_scene = (uint8_t)((eng->automix_scene + 1u) & 3u);
-    /* Smooth club arrangement: Intro -> Build -> Peak -> Breakdown (respects volumes cleanly!) */
     static const uint8_t k_mute[4][4] = {
         { 0u, 0u, 1u, 1u }, /* Scene 0: Drums + Bass groove */
         { 0u, 0u, 0u, 1u }, /* Scene 1: + Chords/Pad */
@@ -227,8 +274,10 @@ static void automix_on_bar(omx_engine_t *eng)
     };
     for (uint8_t k = 0u; k < OMX_TRACKS; ++k) {
         eng->live.trk[k].mute = k_mute[eng->automix_scene][k];
-        if (eng->live.trk[k].vol < 55u) eng->live.trk[k].vol = 78u; /* Restore low faders smoothly */
+        if (eng->live.trk[k].vol < 55u) eng->live.trk[k].vol = 78u;
     }
+    /* Fire tuned Rave/Dub Chord Stab or Club Vocal Chant on Auto-Mix Scene Drop! */
+    trigger_rom_stab_now(eng, pick_style_stab(eng, true), 0, 0.78f);
 }
 
 static void seq_start(omx_engine_t *eng)
@@ -276,6 +325,12 @@ static void fire_step(omx_engine_t *eng)
             eng->gate_off_at[k] = OMX_NONE_U32;
         }
     }
+
+    /* Turnaround Vocal Chop / Chant on end of 4-bar phrase in Auto-Mix (or when manual Stab Bank selected) */
+    if ((eng->live.automix || eng->live.stab_bank > 0u) &&
+        eng->step == (uint8_t)(len - 4u) && ((eng->wraps & 1u) == 1u)) {
+        trigger_rom_stab_now(eng, pick_style_stab(eng, false), 0, 0.72f);
+    }
 }
 
 static void drain_commands(omx_engine_t *eng)
@@ -293,6 +348,9 @@ static void drain_commands(omx_engine_t *eng)
             } else {
                 apply_op(eng, msg.type, msg.a, msg.b, (uint32_t)msg.i32);
             }
+            break;
+        case OMX_CMD_TRIG_STAB:
+            trigger_rom_stab_now(eng, msg.a, (int8_t)((int)msg.b - 12), 0.84f);
             break;
         case OMX_CMD_UNDO: (void)omx_engine_pop_undo(eng); break;
         case OMX_CMD_CHOP_KEYS:
@@ -317,6 +375,7 @@ static void drain_commands(omx_engine_t *eng)
         case OMX_CMD_PANIC:
             seq_stop(eng);
             for (uint8_t k = 0u; k < OMX_TRACKS; ++k) omx_voice_reset(&eng->voices[k]);
+            eng->stab_active_id = 0xFFu;
             omx_fx_reset(&eng->fx);
             omx_chop_set_keys(&eng->chop, 0u, 255u, 255u);
             break;
@@ -332,6 +391,7 @@ void omx_engine_process(omx_engine_t *eng, float *out_lr, uint32_t frames)
 
     float bpm = (float)omx_clampi(eng->live.p[AP_BPM], 65, 180);
     omx_fx_set_tempo(&eng->fx, bpm);
+    const float rom_step = OMX_ROM_SR / (float)eng->sr;
 
     bool any_solo = false;
     for (uint8_t k = 0u; k < OMX_TRACKS; ++k) if (eng->live.trk[k].solo) any_solo = true;
@@ -342,6 +402,7 @@ void omx_engine_process(omx_engine_t *eng, float *out_lr, uint32_t frames)
         if (sub > OMX_MAX_BLOCK) sub = OMX_MAX_BLOCK;
 
         tick_arpeggiator(eng, sub);
+        if (eng->stab_flash > 0.001f) eng->stab_flash *= 0.92f;
 
         if (eng->playing) {
             if (!eng->fired && eng->sample_in_step == 0u) { fire_step(eng); eng->fired = true; }
@@ -383,6 +444,40 @@ void omx_engine_process(omx_engine_t *eng, float *out_lr, uint32_t frames)
                 eng->dry_l[i]  += l;      eng->dry_r[i]  += r;
                 eng->sdly_l[i] += l * sd; eng->sdly_r[i] += r * sd;
                 eng->srev_l[i] += l * sr; eng->srev_r[i] += r * sr;
+            }
+        }
+
+        /* Mix Pitch-Tracked Vocal Chop / Club Chant / Rave & Dub Chord Stab into Dry + Dub Delay/Reverb! */
+        if (eng->stab_active_id < OMX_VC_COUNT) {
+            const omx_rom_sample_t *cs = &omx_rom_chops[eng->stab_active_id];
+            float pl = 1.0f - eng->stab_pan;
+            float pr = eng->stab_pan;
+            for (uint32_t i = 0u; i < sub; ++i) {
+                if ((uint32_t)eng->stab_pos + 1u >= cs->len) {
+                    eng->stab_active_id = 0xFFu;
+                    break;
+                }
+                float v = omx_rom_sample_at(cs, eng->stab_pos) * eng->stab_vel;
+                eng->stab_pos += eng->stab_rate;
+                float vl = v * pl, vr = v * pr;
+                eng->dry_l[i]  += vl;        eng->dry_r[i]  += vr;
+                eng->sdly_l[i] += vl * 0.55f; eng->sdly_r[i] += vr * 0.55f;
+                eng->srev_l[i] += vl * 0.48f; eng->srev_r[i] += vr * 0.48f;
+            }
+        }
+
+        /* Mix Seamless Prime-Length Analog Glue Texture (Vinyl Crackle / Warm Tape Hiss / Velvet Air) */
+        if (eng->playing && eng->live.tex_mode >= 1u && eng->live.tex_mode <= OMX_TX_COUNT && eng->live.tex_lvl > 0u) {
+            const omx_rom_sample_t *tx = &omx_rom_textures[(eng->live.tex_mode - 1u) % OMX_TX_COUNT];
+            float tg = (float)eng->live.tex_lvl * 0.0011f; /* Tasteful -36..-19 dB analog floor */
+            float lim = (float)(tx->len - 2u);
+            for (uint32_t i = 0u; i < sub; ++i) {
+                eng->dry_l[i] += omx_rom_sample_at(tx, eng->tex_pos_l) * tg;
+                eng->dry_r[i] += omx_rom_sample_at(tx, eng->tex_pos_r) * tg;
+                eng->tex_pos_l += rom_step;
+                if (eng->tex_pos_l >= lim) eng->tex_pos_l -= lim;
+                eng->tex_pos_r += rom_step * 0.9973f;
+                if (eng->tex_pos_r >= lim) eng->tex_pos_r -= lim;
             }
         }
 
@@ -443,6 +538,12 @@ bool omx_engine_post_live_key(omx_engine_t *eng, uint8_t key_id, bool pressed)
 {
     if (!eng) return false;
     omx_msg_t m = { .type = OMX_CMD_LIVE_KEY, .a = key_id, .b = pressed ? 1u : 0u };
+    return omx_spsc_push(&eng->cmd_q, &m);
+}
+bool omx_engine_post_trig_stab(omx_engine_t *eng, uint8_t stab_idx, int8_t semi_ofs)
+{
+    if (!eng) return false;
+    omx_msg_t m = { .type = OMX_CMD_TRIG_STAB, .a = stab_idx, .b = (uint8_t)omx_clampi((int)semi_ofs + 12, 0, 24) };
     return omx_spsc_push(&eng->cmd_q, &m);
 }
 bool omx_engine_post_load_slot(omx_engine_t *eng, uint8_t slot)

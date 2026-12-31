@@ -19,6 +19,9 @@ if (CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 set(OMX_CORE_SOURCES
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/omx_rom_data.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/omx_vis_rom.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/core/omx_vis.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/core/omx_voice.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/core/omx_gen.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/core/omx_chop.c"

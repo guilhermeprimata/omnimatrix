@@ -1,12 +1,13 @@
-/* OMNIMATRIX v1.0.0 - 6-in-1 Multi-Engine Track Voice & Unified 4-Track Song Generator */
+/* OMNIMATRIX v2.0.0 - 6-in-1 Hybrid ROM + Wavetable Track Voice & Unified 4-Track Song Generator */
 #ifndef OMX_VOICE_H
 #define OMX_VOICE_H
 
 #include "omx/dsp.h"
+#include "omx/rom.h"
 
 #define OMX_SCOPE_LEN 128u
 
-/* Compact multi-engine voice state (~420 bytes per track -> 4 tracks = ~1.7 KiB SRAM!) */
+/* Compact multi-engine hybrid ROM/DSP voice state (~480 bytes per track -> 4 tracks = ~1.9 KiB SRAM!) */
 typedef struct {
     float     sr, inv_sr;
     uint8_t   speaker_mode;
@@ -25,6 +26,11 @@ typedef struct {
     uint32_t  pend_rem;
     uint8_t   pend_mask, pend_vel, pend_deg, pend_mf;
 
+    /* Hybrid D-50/M1 ROM Transient & Vintage One-Shot Cursors (bit7 of rom_id: 0=transient, 1=oneshot, 0xFF=off) */
+    float     rom_pos[6];
+    float     rom_rate[6];
+    uint8_t   rom_id[6];
+
     /* Per-track Stereo ZDF/Diode Filter + Drum Bandpass */
     omx_svf_t svf_l, svf_r, bp_sn, bp_hat;
 
@@ -32,7 +38,7 @@ typedef struct {
     float     sm_cut, sm_res, sm_vol;
     uint32_t  ctrl_left;
 
-    /* Telemetry for Mixer VU & Track Zoom UI */
+    /* Telemetry for Mixer VU, Demoscene Shaders & Track Zoom UI */
     float     vu;
     float     ui_accent;
     uint8_t   last_midi;

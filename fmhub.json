@@ -1,5 +1,5 @@
 {
-  "what": "OMNIMATRIX (FM-1_756) — 4-track open-engine Groovebox uniting all 6 MATRIX instruments (SUB, PAD, LEAD, KEY, BEAT, WOOD) in one M-VAVE FM-1 firmware: assign or stack any engine on any of the 4 tracks, unified harmony & clock, shared Send Delay/Reverb + 27-key CHOP FX, Club Auto-Mix, Live/Step/Arp recording with [USER] lock & INSPIRE/POLISH, 16 full-song Flash slots, and Cyber-Neon OTA installer.",
+  "what": "OMNIMATRIX v2.0 (FM-1_756) — 4-track open-engine Groovebox uniting all 6 MATRIX engines (SUB, PAD, LEAD, KEY, BEAT, WOOD) with ~240 KB XIP ROM Hybrid D-50/M1 Transients, Linn/DMX/SP-1200/909 One-Shots, 12 Pitch-Tracked Vocal Chops & Rave/Dub Stabs, Vinyl/Tape/Air Textures, 128-Frame Wavetables, 5 Psychedelic/Vaporwave 25-30 FPS Visual Themes, Live/Step/Arp rec + INSPIRE, 27-key CHOP, 16 Flash slots & Cyber-Neon OTA.",
   "kinds": [
     "groovebox",
     "synth",
@@ -8,5 +8,5 @@
   "play": "https://audiotech.projetoprimata.com/omnimatrix/",
   "image": "docs/card.png",
   "color": "#FFD700",
-  "verify": "hub-pending"
+  "verify": "hub-2c48f51f"
 }

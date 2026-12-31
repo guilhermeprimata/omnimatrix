@@ -10,8 +10,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define OMX_MAGIC          0x32584D4Fu /* 'OMX2' */
-#define OMX_FORMAT_VERSION 2u
+#define OMX_MAGIC          0x33584D4Fu /* 'OMX3' Play-First Live Looper */
+#define OMX_FORMAT_VERSION 3u
 #define OMX_MAX_BLOCK      256u
 #define OMX_CTRL_BLOCK     32u
 
@@ -45,14 +45,16 @@ typedef enum {
 #define OMX_MF_SLIDE       0x01u /* Slide / Strum / Roll / Flam */
 #define OMX_MF_RAW_MIDI    0x80u /* User-recorded direct MIDI note in oct */
 
-/* Track Content Origin */
-#define OMX_ORIGIN_GEN      0u   /* [GEN] Generative */
-#define OMX_ORIGIN_USER     1u   /* [USR] User-recorded (protected!) */
-#define OMX_ORIGIN_INSPIRED 2u   /* [INS] Algo Inspire variation from User recording */
+#define OMX_PRESET_COUNT   18u
 
-/* Keyboard Input Mode (toggled safely by holding EDIT 0.7s) */
-#define OMX_KBD_CHOP        0u
-#define OMX_KBD_PLAY        1u
+/* Track Content Origin */
+#define OMX_ORIGIN_GEN      0u   /* [GEN] Starter / Helper */
+#define OMX_ORIGIN_USER     1u   /* [USR] User-recorded loop */
+#define OMX_ORIGIN_INSPIRED 2u   /* [INS] Polished from user loop */
+
+/* Keyboard Input Mode (Play-First by default! Hold FX to toggle CHOP+STABS) */
+#define OMX_KBD_PLAY        0u
+#define OMX_KBD_CHOP        1u
 
 /* Track rom_cfg bit packing: bits 0..1 = rom_mode (0=HYBRID,1=VINTAGE,2=SYNTH), bits 2..4 = wt_bank (0..7) */
 #define OMX_ROM_CFG_PACK(mode, bank) ((uint8_t)(((mode) & 3u) | (((bank) & 7u) << 2)))
@@ -121,10 +123,10 @@ typedef struct {
     uint8_t   used;
     uint8_t   root;        /* Global harmonic root 36..55 */
     uint8_t   scale;       /* Global harmonic scale 0..5 */
-    uint8_t   automix;     /* 0=manual, 1=Club Auto-Mix active */
+    uint8_t   metro_mode;  /* 0=OFF, 1=REC ONLY (default), 2=ALWAYS */
     uint8_t   tex_mode;    /* 0=OFF, 1=VINYL, 2=TAPE, 3=AIR */
     uint8_t   tex_lvl;     /* 0..100 analog texture level */
-    uint8_t   stab_bank;   /* 0=AUTO, 1..12=fixed Vocal Chop / Rave-Dub Stab */
+    uint8_t   stab_bank;   /* 0=AUTO, 1..12=Vocal Chop / Rave-Dub Stab */
     uint8_t   vis_mode;    /* 0=AUTO-SCENE, 1..5=VAPOR84/TUNNEL/MANDALA/CRT3D/RAVE */
     int16_t   p[AP_COUNT];
     omx_trk_t trk[OMX_TRACKS];

@@ -86,7 +86,6 @@ static void test_chop_all_27_keys_and_5_visual_themes(void)
     ui.screen = OMX_SCR_VISUAL;
     for (uint8_t vm = 0u; vm < OMX_VIS_MODE_COUNT; ++vm) {
         eng.live.vis_mode = vm;
-        eng.live.automix = (vm & 1u);
         omx_ui_service(&ui, &eng, 40u);
         omx_ui_render(&ui, &eng);
         assert(ui.gfx.dirty);

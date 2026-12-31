@@ -102,6 +102,9 @@ void omx_engine_init(omx_engine_t *eng, uint32_t sample_rate)
     eng->rng = 0x4F4D5877u;
     for (uint8_t k = 0u; k < OMX_TRACKS; ++k) eng->gate_off_at[k] = OMX_NONE_U32;
     eng->chop_white = 255u; eng->chop_black = 255u;
+    eng->kbd_mode = OMX_KBD_PLAY; /* Play-First Live Looper! */
+    eng->active_trk = 2u;         /* Start focused on T3: DX7 Rhodes so first keypress plays lush chords! */
+    eng->trk_preset[0] = 0u; eng->trk_preset[1] = 6u; eng->trk_preset[2] = 9u; eng->trk_preset[3] = 16u;
     eng->arp_rate = 1u; eng->arp_dir = 1;
     eng->stab_active_id = 0xFFu;
     eng->tex_pos_l = 0.0f;
@@ -189,6 +192,7 @@ static void handle_live_key(omx_engine_t *eng, uint8_t key_id, bool pressed)
 {
     uint8_t ti = eng->active_trk % OMX_TRACKS;
     if (pressed) {
+        eng->last_live_key = key_id;
         if (eng->play_mode == OMX_PMODE_LIVE) {
             omx_voice_live_key(&eng->voices[ti], &eng->live, ti, key_id, eng->rec_oct, true, eng->step_len);
             if (eng->rec_arm && eng->playing) {
@@ -250,7 +254,12 @@ static void apply_op(omx_engine_t *eng, uint8_t cmd, uint8_t a, uint8_t b, uint3
     case OMX_CMD_SWAP_ENGINE:
         eng->live.trk[ti].engine = (uint8_t)(b % OMX_ENG_COUNT);
         omx_voice_reset(&eng->voices[ti]);
-        omx_gen_track(&eng->live, ti, &rng);
+        break;
+    case OMX_CMD_LOAD_PRESET:
+        /* Felucca/KidFM Preset Browser: changes sound/engine WITHOUT wiping user's recorded loop! */
+        eng->trk_preset[ti] = (uint8_t)(b % OMX_PRESET_COUNT);
+        omx_apply_preset(&eng->live, ti, eng->trk_preset[ti]);
+        omx_voice_reset(&eng->voices[ti]);
         break;
     case OMX_CMD_LOAD_SLOT:    omx_engine_load_from_slot(eng, a); break;
     default: break;
@@ -262,22 +271,7 @@ static void apply_op(omx_engine_t *eng, uint8_t cmd, uint8_t a, uint8_t b, uint3
 
 static void automix_on_bar(omx_engine_t *eng)
 {
-    if (!eng->live.automix) return;
-    eng->automix_bar++;
-    if ((eng->automix_bar & 3u) != 0u) return; /* Evolve smoothly every 4 bars */
-    eng->automix_scene = (uint8_t)((eng->automix_scene + 1u) & 3u);
-    static const uint8_t k_mute[4][4] = {
-        { 0u, 0u, 1u, 1u }, /* Scene 0: Drums + Bass groove */
-        { 0u, 0u, 0u, 1u }, /* Scene 1: + Chords/Pad */
-        { 0u, 0u, 0u, 0u }, /* Scene 2: Full 4-track peak! */
-        { 1u, 0u, 0u, 0u }  /* Scene 3: Breakdown (no drums!) */
-    };
-    for (uint8_t k = 0u; k < OMX_TRACKS; ++k) {
-        eng->live.trk[k].mute = k_mute[eng->automix_scene][k];
-        if (eng->live.trk[k].vol < 55u) eng->live.trk[k].vol = 78u;
-    }
-    /* Fire tuned Rave/Dub Chord Stab or Club Vocal Chant on Auto-Mix Scene Drop! */
-    trigger_rom_stab_now(eng, pick_style_stab(eng, true), 0, 0.78f);
+    (void)eng;
 }
 
 static void seq_start(omx_engine_t *eng)
@@ -326,8 +320,16 @@ static void fire_step(omx_engine_t *eng)
         }
     }
 
-    /* Turnaround Vocal Chop / Chant on end of 4-bar phrase in Auto-Mix (or when manual Stab Bank selected) */
-    if ((eng->live.automix || eng->live.stab_bank > 0u) &&
+    /* Clean Looper Metronome Click on quarter notes (steps 0, 4, 8, 12...) */
+    if ((eng->step & 3u) == 0u &&
+        (eng->live.metro_mode == 2u || (eng->live.metro_mode == 1u && eng->rec_arm))) {
+        eng->metro_hz  = ((eng->step % 16u) == 0u) ? 1320.0f : 880.0f;
+        eng->metro_env = ((eng->step % 16u) == 0u) ? 0.34f : 0.22f;
+        eng->metro_ph  = 0.0f;
+    }
+
+    /* Optional Vocal/Stab accent only if user explicitly selected a fixed Stab Bank (1..12) */
+    if (eng->live.stab_bank > 0u &&
         eng->step == (uint8_t)(len - 4u) && ((eng->wraps & 1u) == 1u)) {
         trigger_rom_stab_now(eng, pick_style_stab(eng, false), 0, 0.72f);
     }
@@ -342,8 +344,9 @@ static void drain_commands(omx_engine_t *eng)
         case OMX_CMD_STOP: if (eng->playing)  { seq_stop(eng);  midi_tx_push(eng, 0xFCu); } break;
         case OMX_CMD_GEN_TRACK: case OMX_CMD_GEN_SONG: case OMX_CMD_GEN_RHYTHM:
         case OMX_CMD_GEN_MELODY: case OMX_CMD_GEN_INSPIRE: case OMX_CMD_ALTER_MELODY:
-        case OMX_CMD_ALTER_RHYTHM: case OMX_CMD_SWAP_ENGINE: case OMX_CMD_LOAD_SLOT:
-            if (eng->playing && msg.type != OMX_CMD_SWAP_ENGINE) {
+        case OMX_CMD_ALTER_RHYTHM: case OMX_CMD_SWAP_ENGINE: case OMX_CMD_LOAD_PRESET:
+        case OMX_CMD_LOAD_SLOT:
+            if (eng->playing && msg.type != OMX_CMD_SWAP_ENGINE && msg.type != OMX_CMD_LOAD_PRESET) {
                 eng->pending_cmd = msg.type; eng->pending_a = msg.a; eng->pending_b = msg.b; eng->pending_seed = (uint32_t)msg.i32;
             } else {
                 apply_op(eng, msg.type, msg.a, msg.b, (uint32_t)msg.i32);
@@ -478,6 +481,18 @@ void omx_engine_process(omx_engine_t *eng, float *out_lr, uint32_t frames)
                 if (eng->tex_pos_l >= lim) eng->tex_pos_l -= lim;
                 eng->tex_pos_r += rom_step * 0.9973f;
                 if (eng->tex_pos_r >= lim) eng->tex_pos_r -= lim;
+            }
+        }
+
+        /* Mix subtle Looper Metronome Click when active */
+        if (eng->metro_env > 0.0005f) {
+            float inc = eng->metro_hz / (float)eng->sr;
+            for (uint32_t i = 0u; i < sub; ++i) {
+                float mc = omx_sin_phase(eng->metro_ph) * eng->metro_env;
+                eng->metro_ph += inc; if (eng->metro_ph >= 1.0f) eng->metro_ph -= 1.0f;
+                eng->metro_env *= 0.992f;
+                eng->dry_l[i] += mc;
+                eng->dry_r[i] += mc;
             }
         }
 

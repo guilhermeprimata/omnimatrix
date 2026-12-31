@@ -278,37 +278,105 @@ void omx_alter_track_rhythm(omx_track_t *s, uint8_t trk_idx, uint8_t level_1_4, 
     }
 }
 
+/* 18 Curated Play-First Sound Patches across all 6 engines (Felucca/KidFM PRESETS knob!) */
+typedef struct {
+    const char *name;
+    uint8_t     eng;
+    uint8_t     rom_mode;
+    uint8_t     wt_bank;
+    uint8_t     cutoff;
+    uint8_t     reso;
+    uint8_t     tone;
+    uint8_t     decay;
+    uint8_t     dly;
+    uint8_t     rev;
+} omx_preset_def_t;
+
+static const omx_preset_def_t k_presets[OMX_PRESET_COUNT] = {
+    /* 0..3: BEAT Drum Kits */
+    { "909 CLUB",   OMX_ENG_BEAT, OMX_ROM_HYBRID,  0u, 50u, 64u, 28u, 48u,  8u, 14u },
+    { "LINN 80S",   OMX_ENG_BEAT, OMX_ROM_VINTAGE, 0u, 50u, 62u, 15u, 54u, 10u, 24u },
+    { "SP12 BOOM",  OMX_ENG_BEAT, OMX_ROM_VINTAGE, 0u, 48u, 68u, 50u, 46u,  6u, 16u },
+    { "60S BREAK",  OMX_ENG_BEAT, OMX_ROM_VINTAGE, 0u, 50u, 60u, 82u, 42u,  8u, 20u },
+    /* 4..5: WOOD Organic Percussion */
+    { "AFRO WOOD",  OMX_ENG_WOOD, OMX_ROM_HYBRID,  0u, 50u, 60u, 32u, 50u, 18u, 26u },
+    { "MARIMBA",    OMX_ENG_WOOD, OMX_ROM_VINTAGE, 0u, 50u, 58u, 68u, 62u, 24u, 32u },
+    /* 6..8: SUB Basses */
+    { "303 ACID",   OMX_ENG_SUB,  OMX_ROM_HYBRID,  0u, 42u, 74u, 18u, 44u, 18u, 10u },
+    { "DEEP SUB",   OMX_ENG_SUB,  OMX_ROM_SYNTH,   0u, 36u, 38u, 78u, 58u,  8u,  6u },
+    { "SYNC BASS",  OMX_ENG_SUB,  OMX_ROM_VINTAGE, 5u, 54u, 58u, 45u, 46u, 14u, 10u },
+    /* 9..12: KEY Keyboards & Stabs */
+    { "DX7 RHODE",  OMX_ENG_KEY,  OMX_ROM_HYBRID,  2u, 72u, 22u, 18u, 62u, 34u, 42u },
+    { "90S PIANO",  OMX_ENG_KEY,  OMX_ROM_HYBRID,  2u, 78u, 20u, 42u, 52u, 26u, 38u },
+    { "B3 ORGAN",   OMX_ENG_KEY,  OMX_ROM_VINTAGE, 4u, 76u, 24u, 58u, 66u, 20u, 36u },
+    { "DUB STAB",   OMX_ENG_KEY,  OMX_ROM_VINTAGE, 0u, 48u, 64u, 78u, 36u, 68u, 52u },
+    /* 13..15: PAD Atmospheric Beds */
+    { "FAIRLIGHT",  OMX_ENG_PAD,  OMX_ROM_VINTAGE, 1u, 62u, 28u, 42u, 74u, 38u, 64u },
+    { "CHOIR PAD",  OMX_ENG_PAD,  OMX_ROM_VINTAGE, 3u, 66u, 24u, 50u, 78u, 34u, 70u },
+    { "SUPERSAW",   OMX_ENG_PAD,  OMX_ROM_HYBRID,  6u, 58u, 34u, 36u, 70u, 42u, 58u },
+    /* 16..17: LEAD Solos */
+    { "SYNTH LD",   OMX_ENG_LEAD, OMX_ROM_HYBRID,  5u, 68u, 42u, 46u, 46u, 44u, 36u },
+    { "CS80 BRAS",  OMX_ENG_LEAD, OMX_ROM_VINTAGE, 0u, 64u, 34u, 32u, 58u, 38u, 48u }
+};
+
+const char *omx_preset_name(uint8_t preset_idx)
+{
+    return k_presets[preset_idx % OMX_PRESET_COUNT].name;
+}
+
+void omx_apply_preset(omx_track_t *song, uint8_t trk_idx, uint8_t preset_idx)
+{
+    if (!song || trk_idx >= OMX_TRACKS) return;
+    const omx_preset_def_t *p = &k_presets[preset_idx % OMX_PRESET_COUNT];
+    omx_trk_t *t = &song->trk[trk_idx];
+    t->engine   = p->eng;
+    t->rom_cfg  = OMX_ROM_CFG_PACK(p->rom_mode, p->wt_bank);
+    t->cutoff   = p->cutoff;
+    t->reso     = p->reso;
+    t->tone     = p->tone;
+    t->decay    = p->decay;
+    t->send_dly = p->dly;
+    t->send_rev = p->rev;
+}
+
 void omx_song_init_default(omx_track_t *s, uint32_t *rng)
 {
+    (void)rng;
     memset(s, 0, sizeof(*s));
     for (int i = 0; i < AP_COUNT; ++i) s->p[i] = omx_param_info[i].def;
+    s->p[AP_LENGTH] = 1; /* Default 16-step (1-bar) crisp looper cycle — expandable to 32! */
+    s->root       = 36u; /* C */
+    s->scale      = 0u;  /* Minor */
+    s->metro_mode = 1u;  /* Click ON during REC so live looping is razor-tight! */
+    s->tex_mode   = 0u;
+    s->tex_lvl    = 24u;
+    s->stab_bank  = 0u;
+    s->vis_mode   = 0u;
+    s->used       = 1u;
 
-    /* Default 4-track balanced band: BEAT + SUB + KEY + LEAD (all freely swappable!) */
-    static const uint8_t def_eng[4]  = { OMX_ENG_BEAT, OMX_ENG_SUB, OMX_ENG_KEY, OMX_ENG_LEAD };
-    static const uint8_t def_vol[4]  = { 88u, 82u, 74u, 70u };
-    static const int8_t  def_pan[4]  = {   0,   0, -14,  14 };
-    static const uint8_t def_dly[4]  = {  10u, 15u, 42u, 48u };
-    static const uint8_t def_rev[4]  = {  16u, 10u, 46u, 38u };
-    static const uint8_t def_cut[4]  = {  50u, 48u, 64u, 68u };
-    static const uint8_t def_res[4]  = {  62u, 66u, 26u, 36u };
-    static const uint8_t def_tone[4] = {  30u, 25u, 22u, 44u };
-    static const uint8_t def_dec[4]  = {  48u, 46u, 52u, 44u };
-
+    /* 4 Ready-to-Play Looper Tracks: T1=909 Club Beat (starter pocket), T2=303 Bass, T3=DX7 Rhodes, T4=Synth Lead */
+    static const uint8_t def_pre[4] = { 0u, 6u, 9u, 16u };
+    static const uint8_t def_vol[4] = { 86u, 84u, 78u, 74u };
+    static const int8_t  def_pan[4] = {   0,   0, -14,  14 };
     for (uint8_t k = 0u; k < OMX_TRACKS; ++k) {
-        omx_trk_t *t = &s->trk[k];
-        t->engine   = def_eng[k];
-        t->vol      = def_vol[k];
-        t->pan      = def_pan[k];
-        t->send_dly = def_dly[k];
-        t->send_rev = def_rev[k];
-        t->cutoff   = def_cut[k];
-        t->reso     = def_res[k];
-        t->tone     = def_tone[k];
-        t->decay    = def_dec[k];
-        t->density  = 66u;
-        t->chaos    = 32u;
-        t->rom_cfg  = OMX_ROM_CFG_PACK(OMX_ROM_HYBRID, (k == 2u) ? 2u : ((k == 3u) ? 5u : 0u));
+        omx_apply_preset(s, k, def_pre[k]);
+        s->trk[k].vol     = def_vol[k];
+        s->trk[k].pan     = def_pan[k];
+        s->trk[k].density = 64u;
+        s->trk[k].chaos   = 28u;
+        s->trk[k].origin  = OMX_ORIGIN_USER;
     }
-    s->vis_mode = 0u; /* AUTO-SCENE by default! */
-    omx_gen_song_full(s, false, rng);
+
+    /* Clean starter pocket drum beat on T1 so hitting PLAY gives instant groove to jam & record over!
+     * T2 (SUB), T3 (KEY), T4 (LEAD) start CLEAN & EMPTY ready for your live played loops! */
+    omx_trk_t *d = &s->trk[0];
+    d->origin = OMX_ORIGIN_GEN;
+    for (uint8_t i = 0u; i < OMX_STEPS; ++i) {
+        uint8_t m = 0u;
+        if ((i & 3u) == 0u) m |= OMX_BIT_0 | OMX_RF_ACCENT; /* Steady Kick 1-5-9-13 */
+        if ((i & 7u) == 4u) m |= OMX_BIT_1;                 /* Crisp Snare 5-13 */
+        if ((i & 1u) == 1u) m |= OMX_BIT_3;                 /* Offbeat Hi-Hat */
+        d->steps[i].r_flags = m;
+        d->steps[i].gate    = (m & OMX_RF_ACCENT) ? 114u : 86u;
+    }
 }

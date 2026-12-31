@@ -17,7 +17,8 @@ int main(void)
 
     omx_engine_init(&eng, 44118u);
     omx_ui_init(&ui, omx_hal_display_framebuffer());
-    eng.live.automix = 1u;
+    omx_gen_song_full(&eng.live, false, &eng.rng);
+    eng.live.metro_mode = 2u;
     eng.live.tex_mode = 1u;
     eng.live.tex_lvl  = 28u;
     ui.screen = OMX_SCR_VISUAL;
@@ -44,7 +45,7 @@ int main(void)
                     ui.screen = OMX_SCR_VISUAL;
                     eng.live.vis_mode = (uint8_t)(1u + slot);
                 } else {
-                    ui.screen = (omx_screen_t)(OMX_SCR_MIXER + (slot - 5u));
+                    ui.screen = (omx_screen_t)(OMX_SCR_LOOPER + (slot - 5u));
                 }
             }
             omx_ui_service(&ui, &eng, 40u);

@@ -20,6 +20,7 @@ typedef enum {
     OMX_CMD_ALTER_MELODY,  /* a = trk_idx, b = level 1..4 */
     OMX_CMD_ALTER_RHYTHM,  /* a = trk_idx, b = level 1..4 */
     OMX_CMD_SWAP_ENGINE,   /* a = trk_idx, b = new_engine 0..5 */
+    OMX_CMD_LOAD_PRESET,   /* a = trk_idx, b = preset_idx 0..17 (keeps user notes!) */
     OMX_CMD_TRIG_STAB,     /* a = stab_idx 0..11, b = semi_offset + 12 */
     OMX_CMD_UNDO,
     OMX_CMD_CHOP_KEYS,
@@ -57,7 +58,12 @@ typedef struct {
     bool         gate_open[OMX_TRACKS];
     uint32_t     wraps;
 
-    /* Club Auto-Mix state */
+    /* Clean Metronome Click (beats 1..4) & Track Preset Index */
+    float        metro_ph;
+    float        metro_env;
+    float        metro_hz;
+    uint8_t      trk_preset[OMX_TRACKS];
+    uint8_t      last_live_key;
     uint8_t      automix_bar;
     uint8_t      automix_scene;
 
@@ -131,5 +137,7 @@ bool     omx_engine_pop_undo(omx_engine_t *eng);
 void     omx_engine_save_to_slot(omx_engine_t *eng, uint8_t slot);
 void     omx_engine_load_from_slot(omx_engine_t *eng, uint8_t slot);
 uint32_t omx_engine_step_len_for(const omx_engine_t *eng, uint8_t s);
+const char *omx_preset_name(uint8_t preset_idx);
+void     omx_apply_preset(omx_track_t *song, uint8_t trk_idx, uint8_t preset_idx);
 
 #endif

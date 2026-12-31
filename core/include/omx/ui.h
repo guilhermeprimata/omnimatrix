@@ -1,4 +1,6 @@
-/* OMNIMATRIX v2.0.0 - 4-Track Open-Engine Hybrid ROM + 5-Theme Demoscene Groovebox UI */
+/* OMNIMATRIX v3.0.0 - Play-First 4-Track Live Looper Groovebox UI (Felucca x KidFM Workflow)
+ * Every button matches its printed FM-1 label: PLAY=Play/Stop, REC=Loop Overdub, OCT-/+=Octave,
+ * SELECT Knob=Track T1..T4, PRESETS Knob=18 Curated Patches, HOME=Looper <-> 5 Visuals! */
 #ifndef OMX_UI_HEADER_H
 #define OMX_UI_HEADER_H
 
@@ -12,20 +14,20 @@
 #define OMX_UI_H 240u
 
 typedef enum {
-    OMX_BTN_OCT_MINUS = 0, /* STOP / Cancel */
-    OMX_BTN_OCT_PLUS  = 1, /* PLAY / Confirm */
-    OMX_BTN_FX        = 2, /* Mutate Active Track L1 (Gentle) */
-    OMX_BTN_SEL       = 3, /* Mutate Active Track L2 (Medium) */
-    OMX_BTN_ENV       = 4, /* Mutate Active Track L3 (Wild) */
-    OMX_BTN_LFO       = 5, /* Mutate Active Track L4 (Chaos) */
-    OMX_BTN_EDIT      = 6, /* Tap: HELP / Hold 0.7s: Toggle [CHOP+STABS] <-> [KEYB LIVE/STEP/ARP] */
-    OMX_BTN_GLO       = 7, /* Tap: Auto-Mix ON/OFF / Hold: New 4-Track Song */
-    OMX_BTN_HOME      = 8, /* Tap: Cycle 5 Pages (MIX/VIS/TRK/GLB/ROM) / Hold: Global MIXER Home */
-    OMX_BTN_SAVE      = 9, /* Tap: Mute T1 / Hold: 16 Song Slots A1..B8 */
-    OMX_BTN_ARP       = 10,/* Tap: Mute T2 / Hold: Solo Active Track */
-    OMX_BTN_SEQ       = 11,/* Tap: Mute T3 / Hold: UNDO (8 levels) */
-    OMX_BTN_PLAY      = 12,/* Tap: Mute T4 / Hold: Speaker Mode FM1 <-> LINE */
-    OMX_BTN_REC       = 13,/* Tap: Gen Track (or INSPIRE if [USER]) / Hold: Full Random Song */
+    OMX_BTN_OCT_MINUS = 0, /* Octave Down (-2..+2) / Cancel in Slots */
+    OMX_BTN_OCT_PLUS  = 1, /* Octave Up (-2..+2) / Confirm in Slots */
+    OMX_BTN_FX        = 2, /* Tap: FX & Texture Page / Hold: Toggle [PLAY KEYS] <-> [CHOP+STABS] */
+    OMX_BTN_SEL       = 3, /* Tap: Mute Active Track / Hold: Solo Active Track */
+    OMX_BTN_ENV       = 4, /* Tap: Track Sound/Filter Page (CUT/RES/TONE/DEC) */
+    OMX_BTN_LFO       = 5, /* Tap: Track ROM & 128-WT Page (ROM/WT/STAB/PAN) */
+    OMX_BTN_EDIT      = 6, /* Tap: 4-Page Visual Help / Hold: Speaker Mode FM1 <-> LINE */
+    OMX_BTN_GLO       = 7, /* Tap: Clock/Swing/Len/Metronome / Hold: Optional INSPIRE/Fill Helper */
+    OMX_BTN_HOME      = 8, /* Tap: Toggle LOOPER HOME <-> 5-THEME VISUAL STAGE / Hold: Looper Home */
+    OMX_BTN_SAVE      = 9, /* Tap: 16 Song Slots A1..B8 / Hold: Instant Quick-Save */
+    OMX_BTN_ARP       = 10,/* Tap: Live Arpeggiator Page (toggle ARP ON/OFF) */
+    OMX_BTN_SEQ       = 11,/* Tap: Step Sequencer Page / Hold: UNDO (8 levels) */
+    OMX_BTN_PLAY      = 12,/* Tap: PLAY / STOP Transport! */
+    OMX_BTN_REC       = 13,/* Tap: ARM/DISARM Live Loop Overdub (auto-starts Play) / Hold: Clear Track */
     OMX_BTN_COUNT     = 14
 } omx_btn_t;
 
@@ -35,7 +37,7 @@ typedef enum {
     OMX_ENC_K3        = 2,
     OMX_ENC_K4        = 3,
     OMX_ENC_ALGORITHM = 4, /* Active Track FX Send (DLY+REV) */
-    OMX_ENC_PRESETS   = 5, /* Swap Active Track Engine (SUB/PAD/LEAD/KEY/BEAT/WOOD)! */
+    OMX_ENC_PRESETS   = 5, /* Browse 18 Curated Sound Patches (keeps your recorded loop!) */
     OMX_ENC_SELECT    = 6, /* Select Active Track T1..T4 (or Slot/Help Page)! */
     OMX_ENC_COUNT     = 7
 } omx_enc_t;
@@ -85,14 +87,16 @@ void omx_gfx_acid_help_board(omx_gfx_t *g, uint32_t anim_ms);
 
 typedef enum {
     OMX_SCR_SPLASH = 0,
+    OMX_SCR_LOOPER,      /* 4-Track Horizontal Live Looper Home (Default! KidFM x Felucca) */
     OMX_SCR_VISUAL,      /* 5-Theme Psychedelic, Demoscene & Vaporwave Stage + 4-Track HUD */
-    OMX_SCR_MIXER,       /* 4-Track Hardware Mixer (Volumes + VU + Steps + Scope) */
-    OMX_SCR_TRACK,       /* Focused Track Zoom: 6-Engine Swap + Cut/Res/Tone/Dec */
-    OMX_SCR_GLOBAL,      /* Global Clock, Swing, Delay & Reverb Returns */
-    OMX_SCR_ROM,         /* Hybrid D-50/M1 ROM Mode, 128 Wavetables, Vocal Stabs & Analog Texture */
-    OMX_SCR_KEYB,        /* [KEYB] Live/Step/Arp Recording onto Active Track */
-    OMX_SCR_SLOTS,       /* 16 Full-Song Cassette Slots (A1..B8) */
-    OMX_SCR_HELP,        /* 4-Page Visual FM-1 Map & Groovebox Guide */
+    OMX_SCR_SOUND,       /* ENV: Active Track Sound/Filter (CUT/RES/TONE/DECAY) */
+    OMX_SCR_FX,          /* FX: Master Delay/Reverb/Tape Warmth/Analog Texture */
+    OMX_SCR_ROM,         /* LFO: Hybrid D-50/M1 ROM Mode, 128 Wavetables, Stabs & Pan */
+    OMX_SCR_ARP,         /* ARP: Live Arpeggiator (Mode/Rate/Octave/Overdub) */
+    OMX_SCR_SEQ,         /* SEQ: Manual Step Sequencer (Cursor/Gate/Acc/Clear Step) */
+    OMX_SCR_GLOBAL,      /* GLO: BPM/Swing/Loop Length/Metronome */
+    OMX_SCR_SLOTS,       /* SAVE: 16 Full-Song Cassette Slots (A1..B8) */
+    OMX_SCR_HELP,        /* EDIT: 4-Page Visual FM-1 Map & Live Looper Guide */
     OMX_SCR_COUNT
 } omx_screen_t;
 
@@ -104,7 +108,6 @@ typedef struct {
     bool            slot_mode_load;
     bool            slot_confirm_overwrite;
     uint8_t         help_page;
-    uint16_t        user_overwrite_ms;
     omx_vis_state_t vis;
 
     bool            btn_down[OMX_BTN_COUNT];

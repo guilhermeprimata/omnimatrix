@@ -35,13 +35,15 @@ extern const uint32_t omx_vis_pal2x[6][256];
 extern const uint8_t  omx_vis_bust_rle[722];
 extern const uint8_t  omx_vis_palm_rle[306];
 
-/* Tiny 3D Waterfall state (~520 bytes inside omx_ui_t) */
+/* Tiny 3D Waterfall & Interlaced Visual State (~524 bytes inside omx_ui_t) */
 typedef struct {
     int8_t  wf_rows[12][40];
     uint8_t wf_head;
     uint8_t peak_hold[OMX_TRACKS];
     uint8_t auto_scene;
     uint8_t last_bar;
+    uint8_t frame_cnt;
+    uint8_t last_rendered_scn;
 } omx_vis_state_t;
 
 const char *omx_vis_mode_name(uint8_t mode);

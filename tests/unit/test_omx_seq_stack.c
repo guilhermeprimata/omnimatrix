@@ -37,7 +37,11 @@ int main(void)
     assert(eng.live.trk[3].engine == (uint8_t)((e0 + 1u) % OMX_ENG_COUNT));
 
     /* Hold EDIT 0.75s -> KEYB mode -> Step-Seq record on Track 2 -> [USER] lock -> INSPIRE -> Undo! */
-    eng.active_trk = 1u; /* SUB track */
+    /* SELECT encoder selects active track directly (T1 -> T2)! */
+    eng.active_trk = 0u;
+    omx_ui_on_encoder(&ui, &eng, OMX_ENC_SELECT, 1);
+    assert(eng.active_trk == 1u);
+
     omx_ui_on_button(&ui, &eng, OMX_BTN_EDIT, true);
     omx_ui_service(&ui, &eng, 750u);
     omx_ui_on_button(&ui, &eng, OMX_BTN_EDIT, false);
@@ -48,7 +52,7 @@ int main(void)
     omx_ui_on_key(&ui, &eng, 7u, true); omx_engine_process(&eng, out, 256u); omx_ui_on_key(&ui, &eng, 7u, false);
     assert(eng.live.trk[1].origin == OMX_ORIGIN_USER && eng.has_user_seed[1]);
 
-    /* Exit KEYB -> tap REC runs INSPIRE on Track 2 -> HOME hold undoes back to [USER]! */
+    /* Exit KEYB -> tap REC runs INSPIRE on Track 2 -> SEQ hold undoes back to [USER]! */
     omx_ui_on_button(&ui, &eng, OMX_BTN_EDIT, true);
     omx_ui_service(&ui, &eng, 750u);
     omx_ui_on_button(&ui, &eng, OMX_BTN_EDIT, false);
@@ -57,11 +61,21 @@ int main(void)
     omx_engine_process(&eng, out, 256u);
     assert(eng.live.trk[1].origin == OMX_ORIGIN_INSPIRED);
 
+    omx_ui_on_button(&ui, &eng, OMX_BTN_SEQ, true);
+    omx_ui_service(&ui, &eng, 750u);
+    omx_ui_on_button(&ui, &eng, OMX_BTN_SEQ, false);
+    omx_engine_process(&eng, out, 256u);
+    assert(eng.live.trk[1].origin == OMX_ORIGIN_USER);
+
+    /* HOME tap cycles pages (MIXER -> VISUAL); HOME hold jumps straight back to MIXER! */
+    ui.screen = OMX_SCR_MIXER;
+    omx_ui_on_button(&ui, &eng, OMX_BTN_HOME, true);
+    omx_ui_on_button(&ui, &eng, OMX_BTN_HOME, false);
+    assert(ui.screen == OMX_SCR_VISUAL);
     omx_ui_on_button(&ui, &eng, OMX_BTN_HOME, true);
     omx_ui_service(&ui, &eng, 700u);
     omx_ui_on_button(&ui, &eng, OMX_BTN_HOME, false);
-    omx_engine_process(&eng, out, 256u);
-    assert(eng.live.trk[1].origin == OMX_ORIGIN_USER);
+    assert(ui.screen == OMX_SCR_MIXER);
 
     /* Render every OMNIMATRIX screen & persist 16-song bank to Flash A/B */
     for (uint8_t s = 0u; s < OMX_SCR_COUNT; ++s) {

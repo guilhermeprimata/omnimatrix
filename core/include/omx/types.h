@@ -13,7 +13,7 @@
 #define OMX_MAGIC          0x32584D4Fu /* 'OMX2' */
 #define OMX_FORMAT_VERSION 2u
 #define OMX_MAX_BLOCK      256u
-#define OMX_CTRL_BLOCK     8u
+#define OMX_CTRL_BLOCK     32u
 
 #define OMX_TRACKS         4u
 #define OMX_STEPS          32u

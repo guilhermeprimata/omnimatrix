@@ -14,18 +14,18 @@
 typedef enum {
     OMX_BTN_OCT_MINUS = 0, /* STOP / Cancel */
     OMX_BTN_OCT_PLUS  = 1, /* PLAY / Confirm */
-    OMX_BTN_FX        = 2, /* Select Track 1 (or Mutate M1 in Zoom) */
-    OMX_BTN_SEL       = 3, /* Select Track 2 (or Mutate M2 in Zoom) */
-    OMX_BTN_ENV       = 4, /* Select Track 3 (or Mutate M3 in Zoom) */
-    OMX_BTN_LFO       = 5, /* Select Track 4 (or Mutate M4 in Zoom) */
+    OMX_BTN_FX        = 2, /* Mutate Active Track L1 (Gentle) */
+    OMX_BTN_SEL       = 3, /* Mutate Active Track L2 (Medium) */
+    OMX_BTN_ENV       = 4, /* Mutate Active Track L3 (Wild) */
+    OMX_BTN_LFO       = 5, /* Mutate Active Track L4 (Chaos) */
     OMX_BTN_EDIT      = 6, /* Tap: HELP / Hold 0.7s: Toggle [CHOP+STABS] <-> [KEYB LIVE/STEP/ARP] */
-    OMX_BTN_GLO       = 7, /* Tap: Toggle Auto-Mix / Hold: Generate Full 4-Track Song */
-    OMX_BTN_HOME      = 8, /* Tap: Toggle VISUAL STAGE <-> MIXER / Hold: UNDO */
-    OMX_BTN_SAVE      = 9, /* Tap: Mute Track 1 / Hold: 16 Song Slots A1..B8 */
-    OMX_BTN_ARP       = 10,/* Tap: Mute Track 2 */
-    OMX_BTN_SEQ       = 11,/* Tap: Mute Track 3 */
-    OMX_BTN_PLAY      = 12,/* Tap: Mute Track 4 / Hold: Speaker Mode FM1 <-> LINE */
-    OMX_BTN_REC       = 13,/* Tap: Gen Active Track (or INSPIRE if [USER]) / Hold: Full Random Song */
+    OMX_BTN_GLO       = 7, /* Tap: Auto-Mix ON/OFF / Hold: New 4-Track Song */
+    OMX_BTN_HOME      = 8, /* Tap: Cycle 5 Pages (MIX/VIS/TRK/GLB/ROM) / Hold: Global MIXER Home */
+    OMX_BTN_SAVE      = 9, /* Tap: Mute T1 / Hold: 16 Song Slots A1..B8 */
+    OMX_BTN_ARP       = 10,/* Tap: Mute T2 / Hold: Solo Active Track */
+    OMX_BTN_SEQ       = 11,/* Tap: Mute T3 / Hold: UNDO (8 levels) */
+    OMX_BTN_PLAY      = 12,/* Tap: Mute T4 / Hold: Speaker Mode FM1 <-> LINE */
+    OMX_BTN_REC       = 13,/* Tap: Gen Track (or INSPIRE if [USER]) / Hold: Full Random Song */
     OMX_BTN_COUNT     = 14
 } omx_btn_t;
 
@@ -36,7 +36,7 @@ typedef enum {
     OMX_ENC_K4        = 3,
     OMX_ENC_ALGORITHM = 4, /* Active Track FX Send (DLY+REV) */
     OMX_ENC_PRESETS   = 5, /* Swap Active Track Engine (SUB/PAD/LEAD/KEY/BEAT/WOOD)! */
-    OMX_ENC_SELECT    = 6, /* Cycle Screens: VISUAL <-> MIXER <-> TRACK <-> GLOBAL <-> ROM <-> KEYB */
+    OMX_ENC_SELECT    = 6, /* Select Active Track T1..T4 (or Slot/Help Page)! */
     OMX_ENC_COUNT     = 7
 } omx_enc_t;
 

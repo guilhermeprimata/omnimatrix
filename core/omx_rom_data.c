@@ -8705,8 +8705,9 @@ float omx_wt_eval(uint8_t bank, float morph_0_1, float phase_0_1, float freq_hz)
     uint32_t b = (uint32_t)(bank & 7u);
     if (morph_0_1 < 0.0f) morph_0_1 = 0.0f;
     if (morph_0_1 > 1.0f) morph_0_1 = 1.0f;
-    float p = phase_0_1 - (float)(int)phase_0_1;
-    if (p < 0.0f) p += 1.0f;
+    float p = phase_0_1;
+    if (p >= 1.0f) p -= 1.0f;
+    else if (p < 0.0f) p += 1.0f;
     float sp = p * 256.0f;
     uint32_t i0 = ((uint32_t)sp) & 255u;
     uint32_t i1 = (i0 + 1u) & 255u;

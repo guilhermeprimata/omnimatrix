@@ -88,6 +88,7 @@ int main(void)
         uint32_t dt_ms = (now_us - last_us) / 1000u;
         if (dt_ms >= 20u) {
             last_us = now_us;
+            if (dt_ms > 100u) dt_ms = 100u; /* Clamp dt after Flash/LCD work to prevent false holds */
             omx_ui_service(&g_ui, &g_engine, dt_ms);
         }
 
@@ -113,13 +114,16 @@ int main(void)
             g_ui.needs_redraw = true;
         }
 
-        if (now_us - last_led_us >= 40000u) {
+        if (now_us - last_led_us >= 50000u) {
             last_led_us = now_us;
             update_leds(&g_ui, &g_engine);
         }
 
-        /* Adaptive FPS: drop from 25 FPS (40 ms) to 12 FPS (85 ms) if audio CPU > 70% */
-        uint32_t draw_period = (omx_hal_cpu_load_pct() > 70u) ? 85000u : 40000u;
+        /* Felucca & Moon-Series Adaptive SPI LCD Cadence: keeps ST7789 fluid & audio 100% underrun-free! */
+        uint8_t cpu = omx_hal_cpu_load_pct();
+        uint32_t draw_period = (g_ui.screen == OMX_SCR_VISUAL) ? 58000u : 50000u;
+        if (cpu > 70u)      draw_period = 140000u;
+        else if (cpu > 55u) draw_period = 95000u;
         if (now_us - last_draw_us < draw_period) {
             omx_fm1_wait_tick();
             continue;

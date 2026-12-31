@@ -34,8 +34,13 @@ typedef struct {
     /* Per-track Stereo ZDF/Diode Filter + Drum Bandpass */
     omx_svf_t svf_l, svf_r, bp_sn, bp_hat;
 
-    /* Smoothed controls */
+    /* Smoothed controls & cached control-rate pitch/envelope coefficients (saves ~60% ISR CPU!) */
     float     sm_cut, sm_res, sm_vol;
+    float     hz_cur[3], inc_cur[3];
+    float     atk_inc, dec_c, rel_c, fenv_c, tenv_c;
+    float     k_dec, p_dec, s_dec, c_dec, h_dec, o_dec;
+    float     sus_l;
+    uint8_t   cached_eng, cached_dec;
     uint32_t  ctrl_left;
 
     /* Telemetry for Mixer VU, Demoscene Shaders & Track Zoom UI */

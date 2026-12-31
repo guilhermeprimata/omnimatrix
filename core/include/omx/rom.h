@@ -43,7 +43,7 @@ const char *omx_wt_bank_name(uint8_t bank);
 const char *omx_tex_mode_name(uint8_t tex_mode);
 
 /* Linear-interpolated u-law sample fetch (returns 0.0f when pos >= len - 1) */
-static inline float omx_rom_sample_at(const omx_rom_sample_t *s, float pos)
+static inline __attribute__((always_inline)) float omx_rom_sample_at(const omx_rom_sample_t *s, float pos)
 {
     if (!s || pos < 0.0f) return 0.0f;
     uint32_t idx = (uint32_t)pos;

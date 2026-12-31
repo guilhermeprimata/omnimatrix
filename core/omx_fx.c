@@ -41,7 +41,7 @@ void omx_fx_init(omx_fx_t *f, float sr)
     set_filters(f);
 }
 
-static inline float dly_read(const int16_t *buf, float pos)
+OMX_INLINE float dly_read(const int16_t *buf, float pos)
 {
     int32_t i0 = (int32_t)pos;
     float fr = pos - (float)i0;
@@ -50,7 +50,7 @@ static inline float dly_read(const int16_t *buf, float pos)
     return (a + (b - a) * fr) * (1.0f / 32768.0f);
 }
 
-static inline int16_t to_i16(float x)
+OMX_INLINE int16_t to_i16(float x)
 {
     float v = x * 32000.0f;
     if (v >  32760.0f) v =  32760.0f;

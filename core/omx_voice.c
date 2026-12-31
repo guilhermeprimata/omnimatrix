@@ -110,7 +110,7 @@ bool omx_voice_is_idle(const omx_voice_t *v, uint8_t eng)
     return true;
 }
 
-static inline float eval_rom_slot(omx_voice_t *v, uint8_t slot)
+OMX_INLINE float eval_rom_slot(omx_voice_t *v, uint8_t slot)
 {
     uint8_t rid = v->rom_id[slot];
     if (rid == 0xFFu) return 0.0f;

@@ -316,7 +316,8 @@ OMX_RAM_TEXT void omx_voice_render(omx_voice_t *v, const omx_track_t *song, uint
     const float pan_r   = 1.0f - pan_l;
 
     if (v->cached_eng != eng || v->cached_dec != t->decay) {
-        update_decay_cache(v, eng, t->decay);
+        static void (*volatile const p_upd_dec)(omx_voice_t *, uint8_t, uint8_t) = update_decay_cache;
+        p_upd_dec(v, eng, t->decay);
     }
 
     const float atk_inc = v->atk_inc, dec_c = v->dec_c, rel_c = v->rel_c;
@@ -335,8 +336,9 @@ OMX_RAM_TEXT void omx_voice_render(omx_voice_t *v, const omx_track_t *song, uint
     for (uint32_t i = 0u; i < n; ++i) {
         if (v->pend_mask != 0u) {
             if (v->pend_rem == 0u) {
+                static void (*volatile const p_trig_perc)(omx_voice_t *, const omx_trk_t *, uint8_t, float, uint8_t, uint8_t, int8_t) = trigger_perc_now;
                 uint8_t pm = v->pend_mask; v->pend_mask = 0u;
-                trigger_perc_now(v, t, song->root, tune_m, pm, v->pend_vel, (int8_t)v->pend_deg);
+                p_trig_perc(v, t, song->root, tune_m, pm, v->pend_vel, (int8_t)v->pend_deg);
             } else v->pend_rem--;
         }
 

@@ -432,6 +432,7 @@ void omx_engine_process(omx_engine_t *eng, float *out_lr, uint32_t frames)
         memset(eng->srev_r, 0, sub * sizeof(float));
 
         /* Render only active (non-idle, non-silenced) tracks -> massive idle CPU savings on FM-1! */
+        static void (*volatile const p_voice_render)(omx_voice_t *, const omx_track_t *, uint8_t, float *, float *, uint32_t) = omx_voice_render;
         for (uint8_t k = 0u; k < OMX_TRACKS; ++k) {
             const omx_trk_t *t = &eng->live.trk[k];
             bool silenced = any_solo ? !t->solo : (t->mute != 0u);
@@ -440,7 +441,7 @@ void omx_engine_process(omx_engine_t *eng, float *out_lr, uint32_t frames)
                 continue;
             }
 
-            omx_voice_render(&eng->voices[k], &eng->live, k, eng->trk_l, eng->trk_r, sub);
+            p_voice_render(&eng->voices[k], &eng->live, k, eng->trk_l, eng->trk_r, sub);
             float sd = (float)t->send_dly * 0.01f;
             float sr = (float)t->send_rev * 0.01f;
             float mg = silenced ? 0.0f : 0.62f;
@@ -499,10 +500,13 @@ void omx_engine_process(omx_engine_t *eng, float *out_lr, uint32_t frames)
             }
         }
 
-        omx_fx_pre_chop(&eng->fx, &eng->live, eng->dry_l, eng->dry_r,
-                        eng->sdly_l, eng->sdly_r, eng->srev_l, eng->srev_r, sub);
+        static void (*volatile const p_fx_pre)(omx_fx_t *, const omx_track_t *, float *, float *,
+                                               const float *, const float *, const float *, const float *, uint32_t) = omx_fx_pre_chop;
+        static void (*volatile const p_fx_post)(omx_fx_t *, const omx_track_t *, float *, float *, float *, uint32_t) = omx_fx_post_chop;
+        p_fx_pre(&eng->fx, &eng->live, eng->dry_l, eng->dry_r,
+                 eng->sdly_l, eng->sdly_r, eng->srev_l, eng->srev_r, sub);
         omx_chop_process(&eng->chop, eng->dry_l, eng->dry_r, sub, bpm);
-        omx_fx_post_chop(&eng->fx, &eng->live, eng->dry_l, eng->dry_r, &out_lr[done * 2u], sub);
+        p_fx_post(&eng->fx, &eng->live, eng->dry_l, eng->dry_r, &out_lr[done * 2u], sub);
 
         if (eng->playing) {
             eng->sample_in_step += sub;

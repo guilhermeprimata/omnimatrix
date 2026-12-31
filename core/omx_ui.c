@@ -789,9 +789,13 @@ static void render_global(omx_ui_t *ui, const omx_engine_t *eng)
 {
     omx_gfx_t *g = &ui->gfx;
     omx_gfx_fill_rect(g, 0u, 0u, OMX_UI_W, OMX_UI_H, AN_BG);
+#ifdef OMX_TARGET_FM1
     char hdr[20];
     snprintf(hdr, sizeof(hdr), "CLK CPU:%u%%", (unsigned)omx_hal_cpu_load_pct());
     draw_header(g, eng, hdr, AN_GLD, ui->anim_ms);
+#else
+    draw_header(g, eng, "CLOCK & LOOP", AN_GLD, ui->anim_ms);
+#endif
     char v0[8], v1[8], v2[8];
     snprintf(v0, sizeof(v0), "%d", (int)eng->live.p[AP_BPM]);
     snprintf(v1, sizeof(v1), "%d%%", (int)eng->live.p[AP_SWING]);

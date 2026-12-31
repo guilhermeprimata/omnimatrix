@@ -57,6 +57,7 @@ void omx_voice_trigger_step(omx_voice_t *v, const omx_track_t *song, uint8_t trk
 void omx_voice_live_key(omx_voice_t *v, const omx_track_t *song, uint8_t trk_idx,
                         uint8_t key_id, int8_t rec_oct, bool pressed, uint32_t step_len);
 void omx_voice_note_off(omx_voice_t *v);
+bool omx_voice_is_idle(const omx_voice_t *v, uint8_t eng);
 void omx_voice_render(omx_voice_t *v, const omx_track_t *song, uint8_t trk_idx,
                       float *out_l, float *out_r, uint32_t n);
 

@@ -38,21 +38,19 @@ int main(void)
     omx_ui_on_key(&ui, &eng, 7u, true);  omx_engine_process(&eng, out, 256u); omx_ui_on_key(&ui, &eng, 7u, false);
     assert(eng.live.trk[1].origin == OMX_ORIGIN_USER && eng.has_user_seed[1]);
 
-    /* 5. Hold GLO runs optional INSPIRE/POLISH -> Hold SEQ undoes cleanly back to pristine [USER]! */
+    /* 5. 1-Tap GLO runs INSPIRE/POLISH -> Hold SEQ undoes cleanly back to pristine [USER]! */
     omx_ui_on_button(&ui, &eng, OMX_BTN_GLO, true);
-    omx_ui_service(&ui, &eng, 750u);
     omx_ui_on_button(&ui, &eng, OMX_BTN_GLO, false);
     omx_engine_process(&eng, out, 256u);
     assert(eng.live.trk[1].origin == OMX_ORIGIN_INSPIRED || eng.pending_cmd == OMX_CMD_GEN_INSPIRE);
 
-    /* Stop transport via PLAY button, test immediate INSPIRE + UNDO */
+    /* Stop transport via PLAY button, test immediate 1-Tap GLO INSPIRE + UNDO + Hold GLO Clock */
     omx_ui_on_button(&ui, &eng, OMX_BTN_PLAY, true);
     omx_ui_on_button(&ui, &eng, OMX_BTN_PLAY, false);
     omx_engine_process(&eng, out, 256u);
     assert(!eng.playing);
 
     omx_ui_on_button(&ui, &eng, OMX_BTN_GLO, true);
-    omx_ui_service(&ui, &eng, 750u);
     omx_ui_on_button(&ui, &eng, OMX_BTN_GLO, false);
     omx_engine_process(&eng, out, 256u);
     assert(eng.live.trk[1].origin == OMX_ORIGIN_INSPIRED);
@@ -62,6 +60,11 @@ int main(void)
     omx_ui_on_button(&ui, &eng, OMX_BTN_SEQ, false);
     omx_engine_process(&eng, out, 256u);
     assert(eng.live.trk[1].origin == OMX_ORIGIN_USER);
+
+    omx_ui_on_button(&ui, &eng, OMX_BTN_GLO, true);
+    omx_ui_service(&ui, &eng, 600u);
+    omx_ui_on_button(&ui, &eng, OMX_BTN_GLO, false);
+    assert(ui.screen == OMX_SCR_GLOBAL);
 
     /* 6. HOME toggles LOOPER <-> VISUAL STAGE; OCT+/OCT- shifts keyboard octave */
     ui.screen = OMX_SCR_LOOPER;

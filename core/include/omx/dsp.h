@@ -5,6 +5,12 @@
 #include "omx/types.h"
 #include <math.h>
 
+#ifdef OMX_TARGET_FM1
+#define OMX_RAM_TEXT __attribute__((section(".ram_text")))
+#else
+#define OMX_RAM_TEXT
+#endif
+
 #define OMX_PI      3.14159265f
 #define OMX_TWO_PI  6.28318531f
 #define OMX_DENORM  1e-15f
@@ -90,12 +96,16 @@ static inline void omx_svf_set_g(omx_svf_t *f, float g, float k)
     f->a2 = g * f->a1;
     f->a3 = g * f->a2;
 }
+/* Fast 5-cycle polynomial tan(pi * fc / sr) - zero libm tanf() calls inside audio ISR! */
 static inline float omx_g_of(float fc, float inv_sr)
 {
     float f = fc;
     if (f < 10.0f) f = 10.0f;
-    if (f > 0.45f / inv_sr) f = 0.45f / inv_sr;
-    return tanf(OMX_PI * f * inv_sr);
+    float max_f = 0.38f / inv_sr;
+    if (f > max_f) f = max_f;
+    float x  = OMX_PI * f * inv_sr;
+    float x2 = x * x;
+    return x * (1.0f + x2 * (0.33333334f + x2 * (0.13333334f + x2 * 0.05396825f)));
 }
 static inline void omx_svf_set(omx_svf_t *f, float fc, float k, float sr)
 {

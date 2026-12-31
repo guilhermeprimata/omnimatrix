@@ -75,8 +75,10 @@ open(dest, "wb").write(img)
 ram_used = (data_end - data_start) + (bss_end - bss_start)
 print(f"omnimatrix.bin (XIP Flash): {len(img)} bytes / 581564 max ({len(img)*100.0/581564.0:.1f}%)")
 print(f"omnimatrix.elf (Static SRAM): {ram_used} bytes / 442368 max ({ram_used*100.0/442368.0:.1f}%)")
+print(f"omnimatrix.elf (RAMTEXT ISR): {len(rt)} bytes / 24576 max ({len(rt)*100.0/24576.0:.1f}%)")
 assert len(img) <= 540000, f"Flash image exceeds 540 KB budget: {len(img)}"
 assert ram_used <= 410000, f"SRAM usage exceeds 410 KB budget: {ram_used}"
+assert len(rt) <= 24576, f"RAMTEXT exceeds 24 KiB budget: {len(rt)}"
 PY
 
 echo "[4/5] Building felucca-bsp update loader (loader.bin -> LZ4 ota.bin)..."

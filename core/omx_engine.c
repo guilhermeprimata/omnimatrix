@@ -431,11 +431,14 @@ void omx_engine_process(omx_engine_t *eng, float *out_lr, uint32_t frames)
         memset(eng->srev_l, 0, sub * sizeof(float));
         memset(eng->srev_r, 0, sub * sizeof(float));
 
-        /* Render all 4 open tracks & sum into shared dry + delay-send + reverb-send buses! */
+        /* Render only active (non-idle, non-silenced) tracks -> massive idle CPU savings on FM-1! */
         for (uint8_t k = 0u; k < OMX_TRACKS; ++k) {
             const omx_trk_t *t = &eng->live.trk[k];
             bool silenced = any_solo ? !t->solo : (t->mute != 0u);
-            if (silenced && eng->voices[k].sm_vol < 0.001f) { eng->voices[k].vu *= 0.85f; continue; }
+            if ((silenced && eng->voices[k].sm_vol < 0.001f) || omx_voice_is_idle(&eng->voices[k], t->engine)) {
+                eng->voices[k].vu *= 0.72f;
+                continue;
+            }
 
             omx_voice_render(&eng->voices[k], &eng->live, k, eng->trk_l, eng->trk_r, sub);
             float sd = (float)t->send_dly * 0.01f;

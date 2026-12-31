@@ -30,7 +30,7 @@ typedef struct {
     const char    *name;
 } omx_rom_sample_t;
 
-extern const float            omx_ulaw_lut[256];
+extern float                  omx_ulaw_lut[256]; /* 1 KiB in SRAM for 1-cycle u-law decode! */
 extern const omx_rom_sample_t omx_rom_transients[OMX_TR_COUNT];
 extern const omx_rom_sample_t omx_rom_oneshots[OMX_OS_COUNT];
 extern const omx_rom_sample_t omx_rom_chops[OMX_VC_COUNT];

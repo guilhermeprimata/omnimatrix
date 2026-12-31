@@ -58,7 +58,7 @@ static inline int16_t to_i16(float x)
     return (int16_t)v;
 }
 
-void omx_fx_pre_chop(omx_fx_t *f, const omx_track_t *song,
+OMX_RAM_TEXT void omx_fx_pre_chop(omx_fx_t *f, const omx_track_t *song,
                      float *dry_l, float *dry_r,
                      const float *sdly_l, const float *sdly_r,
                      const float *srev_l, const float *srev_r, uint32_t n)
@@ -153,7 +153,7 @@ void omx_fx_pre_chop(omx_fx_t *f, const omx_track_t *song,
     }
 }
 
-void omx_fx_post_chop(omx_fx_t *f, const omx_track_t *song, float *io_l, float *io_r, float *out_lr, uint32_t n)
+OMX_RAM_TEXT void omx_fx_post_chop(omx_fx_t *f, const omx_track_t *song, float *io_l, float *io_r, float *out_lr, uint32_t n)
 {
     (void)song;
     const float lim_rel = 1.0f - omx_exp2((-1.44269504f * f->inv_sr) / 0.060f);

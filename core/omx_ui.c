@@ -122,19 +122,11 @@ void omx_ui_service(omx_ui_t *ui, omx_engine_t *eng, uint32_t dt_ms)
             ui->btn_hold_fired[b] = true;
             (void)omx_engine_post_undo(eng);
             omx_ui_toast(ui, eng->undo_count > 0u ? "UNDO!" : "NOTHING TO UNDO");
-        } else if (b == OMX_BTN_GLO && ui->btn_hold_ms[b] >= 700u) {
-            /* Hold GLO -> Optional Musical Helper: INSPIRE if track has notes, or Fill if empty! */
+        } else if (b == OMX_BTN_GLO && ui->btn_hold_ms[b] >= 550u) {
+            /* Hold GLO -> Open CLOCK & LOOP (BPM / Swing / Loop Len / Click) */
             ui->btn_hold_fired[b] = true;
-            uint8_t len = omx_song_length_steps(&eng->live);
-            if (track_has_notes(&eng->live.trk[ti], len)) {
-                (void)omx_engine_post_cmd(eng, OMX_CMD_GEN_INSPIRE, ti, 0u, next_seed(ui, eng));
-                char m[28]; snprintf(m, sizeof(m), "T%u INSPIRE POLISH!", (unsigned)(ti + 1u));
-                omx_ui_toast(ui, m);
-            } else {
-                (void)omx_engine_post_cmd(eng, OMX_CMD_GEN_TRACK, ti, 0u, next_seed(ui, eng));
-                char m[28]; snprintf(m, sizeof(m), "T%u STARTER LOOP!", (unsigned)(ti + 1u));
-                omx_ui_toast(ui, m);
-            }
+            ui->screen = (ui->screen == OMX_SCR_GLOBAL) ? OMX_SCR_LOOPER : OMX_SCR_GLOBAL;
+            omx_ui_toast(ui, (ui->screen == OMX_SCR_GLOBAL) ? "CLOCK: BPM / SWING / LEN" : "4-TRACK LOOPER HOME");
         } else if (b == OMX_BTN_HOME && ui->btn_hold_ms[b] >= 600u) {
             ui->btn_hold_fired[b] = true;
             ui->screen = OMX_SCR_LOOPER;
@@ -161,7 +153,7 @@ void omx_ui_service(omx_ui_t *ui, omx_engine_t *eng, uint32_t dt_ms)
         ui->last_step = eng->step; ui->last_playing = eng->playing;
         ui->needs_redraw = true;
     }
-    if (ui->screen == OMX_SCR_LOOPER || ui->screen == OMX_SCR_VISUAL || ui->screen == OMX_SCR_SEQ) {
+    if (ui->screen == OMX_SCR_VISUAL || (eng->playing && (ui->screen == OMX_SCR_LOOPER || ui->screen == OMX_SCR_SEQ))) {
         ui->needs_redraw = true;
     }
 }
@@ -291,7 +283,21 @@ void omx_ui_on_button(omx_ui_t *ui, omx_engine_t *eng, uint16_t btn_id, bool pre
         }
         break;
     case OMX_BTN_GLO:
-        ui->screen = (ui->screen == OMX_SCR_GLOBAL) ? OMX_SCR_LOOPER : OMX_SCR_GLOBAL;
+        if (ui->screen == OMX_SCR_GLOBAL) {
+            ui->screen = OMX_SCR_LOOPER;
+        } else {
+            /* 1-Tap GLO = Instant INSPIRE / POLISH on active track (or Fill if empty)! */
+            uint8_t len = omx_song_length_steps(&eng->live);
+            if (track_has_notes(&eng->live.trk[ti], len)) {
+                (void)omx_engine_post_cmd(eng, OMX_CMD_GEN_INSPIRE, ti, 0u, next_seed(ui, eng));
+                char m[32]; snprintf(m, sizeof(m), "T%u INSPIRED! (SEQ*:UNDO)", (unsigned)(ti + 1u));
+                omx_ui_toast(ui, m);
+            } else {
+                (void)omx_engine_post_cmd(eng, OMX_CMD_GEN_TRACK, ti, 0u, next_seed(ui, eng));
+                char m[32]; snprintf(m, sizeof(m), "T%u FILLED! (SEQ*:UNDO)", (unsigned)(ti + 1u));
+                omx_ui_toast(ui, m);
+            }
+        }
         break;
     case OMX_BTN_SAVE:
         if (ui->screen == OMX_SCR_SLOTS) {
@@ -522,7 +528,7 @@ static void render_splash(omx_ui_t *ui)
     omx_gfx_draw_text(g, 28u, 110u, "OMNIMATRIX", AN_GLD, AN_TRANSP, 3u);
     omx_gfx_draw_text(g, 22u, 146u, "4-TRACK LIVE LOOPER GROOVEBOX", AN_CYN, AN_TRANSP, 1u);
     omx_gfx_draw_text(g, 22u, 162u, "PLAY KEYS -> REC -> OVERDUB!", AN_EMR, AN_TRANSP, 1u);
-    omx_gfx_draw_text(g, 40u, 194u, "PROJETO PRIMATA // V3.0", AN_MAG, AN_TRANSP, 1u);
+    omx_gfx_draw_text(g, 40u, 194u, "PROJETO PRIMATA // V3.1", AN_MAG, AN_TRANSP, 1u);
 }
 
 /* KidFM x Felucca 4-Track Horizontal Live Looper Home! */
@@ -589,11 +595,11 @@ static void render_looper_home(omx_ui_t *ui, const omx_engine_t *eng)
         }
     }
 
-    /* Active Sound & Live Played Note Strip (y = 190..216) */
+    /* Active Sound, Played Note & Unmistakable 3-Pill Action Legend (y = 188..218) */
     uint8_t ti = eng->active_trk % OMX_TRACKS;
     const omx_trk_t *at = &eng->live.trk[ti];
-    omx_gfx_fill_rect(g, 4u, 190u, 232u, 26u, AN_PANEL);
-    omx_gfx_draw_rect(g, 4u, 190u, 232u, 26u, k_eng_col[at->engine % OMX_ENG_COUNT]);
+    omx_gfx_fill_rect(g, 4u, 188u, 232u, 30u, AN_PANEL);
+    omx_gfx_draw_rect(g, 4u, 188u, 232u, 30u, k_eng_col[at->engine % OMX_ENG_COUNT]);
 
     char info[44];
     const char *note_str = "";
@@ -608,10 +614,21 @@ static void render_looper_home(omx_ui_t *ui, const omx_engine_t *eng)
             note_str = nbuf;
         }
     }
-    snprintf(info, sizeof(info), "T%u:%-9s K1-4:VOL  %s",
+    const char *tag = (eng->key_mask != 0u) ? note_str
+                    : ((at->origin == OMX_ORIGIN_INSPIRED) ? "[INS]"
+                    : ((at->origin == OMX_ORIGIN_USER) ? "[USR]" : "K1-4:VOL"));
+    snprintf(info, sizeof(info), "T%u:%-9s %-8s %s",
              (unsigned)(ti + 1u), omx_preset_name(eng->trk_preset[ti]),
-             (eng->key_mask != 0u) ? note_str : (eng->play_mode >= OMX_PMODE_ARP_UP ? "ARP!" : "READY"));
-    omx_gfx_draw_text(g, 9u, 199u, info, AN_WHT, AN_TRANSP, 1u);
+             tag, (eng->play_mode >= OMX_PMODE_ARP_UP) ? "ARP" : "");
+    omx_gfx_draw_text(g, 8u, 191u, info, AN_WHT, AN_TRANSP, 1u);
+
+    /* Color-coded Action Pills: REC:LOOP | GLO:INSPIRE | HOME:VIS */
+    omx_gfx_fill_rect(g, 8u,   203u, 64u, 12u, eng->rec_arm ? AN_RED : 0x6000u);
+    omx_gfx_draw_text(g, 14u,  205u, "REC:LOOP", AN_WHT, AN_TRANSP, 1u);
+    omx_gfx_fill_rect(g, 76u,  203u, 88u, 12u, 0x6010u);
+    omx_gfx_draw_text(g, 81u,  205u, "GLO:INSPIRE", AN_MAG, AN_TRANSP, 1u);
+    omx_gfx_fill_rect(g, 168u, 203u, 64u, 12u, 0x0210u);
+    omx_gfx_draw_text(g, 174u, 205u, "HOME:VIS", AN_CYN, AN_TRANSP, 1u);
     draw_footer(ui, eng);
 }
 
@@ -772,7 +789,9 @@ static void render_global(omx_ui_t *ui, const omx_engine_t *eng)
 {
     omx_gfx_t *g = &ui->gfx;
     omx_gfx_fill_rect(g, 0u, 0u, OMX_UI_W, OMX_UI_H, AN_BG);
-    draw_header(g, eng, "CLOCK & LOOP", AN_GLD, ui->anim_ms);
+    char hdr[20];
+    snprintf(hdr, sizeof(hdr), "CLK CPU:%u%%", (unsigned)omx_hal_cpu_load_pct());
+    draw_header(g, eng, hdr, AN_GLD, ui->anim_ms);
     char v0[8], v1[8], v2[8];
     snprintf(v0, sizeof(v0), "%d", (int)eng->live.p[AP_BPM]);
     snprintf(v1, sizeof(v1), "%d%%", (int)eng->live.p[AP_SWING]);
@@ -828,7 +847,7 @@ static void render_help(omx_ui_t *ui, const omx_engine_t *eng)
         omx_gfx_draw_text(g, 10u, 152u, "ARP: LIVE ARPEGGIATOR REC!", AN_YEL, AN_TRANSP, 1u);
         omx_gfx_draw_text(g, 10u, 166u, "SEQ: STEP SEQ  (HOLD: UNDO!)", AN_CYN, AN_TRANSP, 1u);
         omx_gfx_draw_text(g, 10u, 180u, "REC HOLD: CLEAR ACTIVE TRACK", AN_RED, AN_TRANSP, 1u);
-        omx_gfx_draw_text(g, 10u, 194u, "GLO: BPM/LEN/CLICK (*:INSPIRE)", AN_MAG, AN_TRANSP, 1u);
+        omx_gfx_draw_text(g, 10u, 194u, "GLO: INSPIRE/FILL (*:BPM/LEN)", AN_MAG, AN_TRANSP, 1u);
     } else {
         omx_gfx_draw_text(g, 10u, 152u, "FX HOLD: 27-KEY CHOP + 4 STABS", AN_ORG, AN_TRANSP, 1u);
         omx_gfx_draw_text(g, 10u, 166u, "SAVE: 16 SLOTS (HOLD: Q-SAVE)", AN_GLD, AN_TRANSP, 1u);

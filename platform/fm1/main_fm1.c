@@ -119,11 +119,11 @@ int main(void)
             update_leds(&g_ui, &g_engine);
         }
 
-        /* Felucca & Moon-Series Adaptive SPI LCD Cadence: keeps ST7789 fluid & audio 100% underrun-free! */
+        /* Adaptive Blocking-SPI LCD Cadence: keeps buttons/audio 100% fluid & zero-freeze on FM-1! */
         uint8_t cpu = omx_hal_cpu_load_pct();
-        uint32_t draw_period = (g_ui.screen == OMX_SCR_VISUAL) ? 58000u : 50000u;
-        if (cpu > 70u)      draw_period = 140000u;
-        else if (cpu > 55u) draw_period = 95000u;
+        uint32_t draw_period = (g_ui.screen == OMX_SCR_VISUAL) ? 90000u : 80000u;
+        if (cpu > 68u)      draw_period = 220000u;
+        else if (cpu > 50u) draw_period = 130000u;
         if (now_us - last_draw_us < draw_period) {
             omx_fm1_wait_tick();
             continue;
@@ -135,6 +135,15 @@ int main(void)
                                        (uint16_t)(g_ui.gfx.dx1 - g_ui.gfx.dx0),
                                        (uint16_t)(g_ui.gfx.dy1 - g_ui.gfx.dy0));
             omx_gfx_clear_dirty(&g_ui.gfx);
+            /* Drain any input/housekeeping immediately after blocking SPI transfer */
+            omx_fm1_housekeeping();
+            for (unsigned budget = 0u; budget < 16u && omx_hal_input_poll(&evt); ++budget) {
+                if (evt.type == OMX_EVT_KEY_DOWN)       omx_ui_on_key(&g_ui, &g_engine, evt.code, true);
+                else if (evt.type == OMX_EVT_KEY_UP)    omx_ui_on_key(&g_ui, &g_engine, evt.code, false);
+                else if (evt.type == OMX_EVT_BTN_DOWN)  omx_ui_on_button(&g_ui, &g_engine, evt.code, true);
+                else if (evt.type == OMX_EVT_BTN_UP)    omx_ui_on_button(&g_ui, &g_engine, evt.code, false);
+                else if (evt.type == OMX_EVT_ENC_DELTA) omx_ui_on_encoder(&g_ui, &g_engine, evt.code, evt.value);
+            }
         }
         omx_fm1_wait_tick();
     }

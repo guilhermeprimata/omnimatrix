@@ -93,6 +93,23 @@ void omx_voice_note_off(omx_voice_t *v)
     }
 }
 
+bool omx_voice_is_idle(const omx_voice_t *v, uint8_t eng)
+{
+    if (!v) return true;
+    if (v->pend_mask != 0u) return false;
+    if (eng == OMX_ENG_BEAT || eng == OMX_ENG_WOOD) {
+        for (int i = 0; i < 6; ++i) {
+            if (v->d_env[i] > 0.0005f || v->rom_id[i] != 0xFFu) return false;
+        }
+        return true;
+    }
+    if (v->rom_id[0] != 0xFFu) return false;
+    for (int k = 0; k < 3; ++k) {
+        if (v->stage[k] != 0u || v->env[k] > 0.0004f) return false;
+    }
+    return true;
+}
+
 static inline float eval_rom_slot(omx_voice_t *v, uint8_t slot)
 {
     uint8_t rid = v->rom_id[slot];
@@ -284,7 +301,7 @@ void omx_voice_live_key(omx_voice_t *v, const omx_track_t *song, uint8_t trk_idx
     }
 }
 
-void omx_voice_render(omx_voice_t *v, const omx_track_t *song, uint8_t trk_idx,
+OMX_RAM_TEXT void omx_voice_render(omx_voice_t *v, const omx_track_t *song, uint8_t trk_idx,
                       float *out_l, float *out_r, uint32_t n)
 {
     if (!v || !song || !out_l || !out_r || n == 0u || trk_idx >= OMX_TRACKS) return;

@@ -21,7 +21,7 @@ typedef enum {
     OMX_BTN_ENV       = 4, /* Tap: Track Sound/Filter Page (CUT/RES/TONE/DEC) */
     OMX_BTN_LFO       = 5, /* Tap: Track ROM & 128-WT Page (ROM/WT/STAB/PAN) */
     OMX_BTN_EDIT      = 6, /* Tap: 4-Page Visual Help / Hold: Speaker Mode FM1 <-> LINE */
-    OMX_BTN_GLO       = 7, /* Tap: Clock/Swing/Len/Metronome / Hold: Optional INSPIRE/Fill Helper */
+    OMX_BTN_GLO       = 7, /* Tap: 1-Tap INSPIRE/POLISH (or Fill Empty) / Hold: Clock/BPM/Len/Click */
     OMX_BTN_HOME      = 8, /* Tap: Toggle LOOPER HOME <-> 5-THEME VISUAL STAGE / Hold: Looper Home */
     OMX_BTN_SAVE      = 9, /* Tap: 16 Song Slots A1..B8 / Hold: Instant Quick-Save */
     OMX_BTN_ARP       = 10,/* Tap: Live Arpeggiator Page (toggle ARP ON/OFF) */
